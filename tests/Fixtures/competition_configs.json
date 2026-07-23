@@ -1,0 +1,41 @@
+[
+  {
+    "nome": "Brasileirao",
+    "formato": "PontosCorridos",
+    "numeroRodadas": 38,
+    "numeroParticipantes": 20,
+    "criteriosDesempate": ["vitorias", "saldoDeGols", "golsPro"],
+    "knockoutRules": {
+      "temProrrogacao": false,
+      "temPenaltis": false,
+      "golForaDesempata": false
+    },
+    "classificadosPorFase": 0
+  },
+  {
+    "nome": "Copa do Brasil",
+    "formato": "MataMataPuro",
+    "numeroRodadas": 8,
+    "numeroParticipantes": 64,
+    "criteriosDesempate": ["agregado"],
+    "knockoutRules": {
+      "temProrrogacao": true,
+      "temPenaltis": true,
+      "golForaDesempata": false
+    },
+    "classificadosPorFase": 0
+  },
+  {
+    "nome": "Libertadores",
+    "formato": "GruposMaisMatamate",
+    "numeroRodadas": 6,
+    "numeroParticipantes": 32,
+    "criteriosDesempate": ["vitorias", "saldoDeGols", "golsPro"],
+    "knockoutRules": {
+      "temProrrogacao": true,
+      "temPenaltis": true,
+      "golForaDesempata": false
+    },
+    "classificadosPorFase": 2
+  }
+]

@@ -60,14 +60,15 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 4 — Sorteio de 5 Candidatos por Slot Posicional
 - **User Story:** Como **sistema**, quero que para cada slot posicional pendente de cada clube, o sistema sorteie exatamente 5 candidatos daquela posição a partir do pool disponível (RF-10, RN-15), usando a RandomEngine central (RN-29), para que a escolha seja justa e determinística.
 - **Critérios de Aceite:**
-  - [ ] Dado um `ClubeParticipante` com formação definida, o sistema determina os slots posicionais pendentes (titulares + reservas)
-  - [ ] Para cada slot posicional, sorteia 5 `Jogador` cuja posição corresponde ao slot, do pool global
-  - [ ] O sorteio usa `RandomEngine` com sub-stream derivado da seed mestre + contexto `"draft_sort_{clubeId}_{slotIndex}"` (ADR-006)
-  - [ ] Um mesmo jogador não pode ser sorteado para dois slots diferentes (controle de disponibilidade)
-  - [ ] Se o pool não tiver 5 jogadores disponíveis para uma posição, o sistema lança erro (fail-fast com mensagem clara)
-  - [ ] O resultado do sorteio é uma tupla `(slotPosicional, Jogador[5])`
-- **Arquivos envolvidos:** `Draft/DraftSorter.cs`, `Draft/IDraftSorter.cs`, `Draft/SlotSorteio.cs`
+  - [x] Dado um `ClubeParticipante` com formação definida, o sistema determina os slots posicionais pendentes (titulares + reservas)
+  - [x] Para cada slot posicional, sorteia 5 `Jogador` cuja posição corresponde ao slot, do pool global
+  - [x] O sorteio usa `RandomEngine` com sub-stream derivado da seed mestre + contexto `"draft_sort_{clubeId}_{slotIndex}"` (ADR-006)
+  - [x] Um mesmo jogador não pode ser sorteado para dois slots diferentes (controle de disponibilidade)
+  - [x] Se o pool não tiver 5 jogadores disponíveis para uma posição, o sistema lança erro (fail-fast com mensagem clara)
+  - [x] O resultado do sorteio é uma tupla `(slotPosicional, Jogador[5])`
+- **Arquivos envolvidos:** `Draft/DraftSorter.cs`, `Draft/IDraftSorter.cs`, `Draft/SlotSorteio.cs`, `Draft/FormacaoHelper.cs`
 - **Esforço:** **M** (médio — lógica de agrupamento por posição + consumo de RandomEngine + controle de disponibilidade)
+- **Status:** ✅ Implementado
 
 ---
 

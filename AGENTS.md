@@ -244,6 +244,7 @@ O projeto usa **8 agentes especializados** com papéis rígidos.
 /sprint-plan   "Sprint N"
 /implement     "Tarefa N.X"
 /review        "Diff ou arquivos"
+/bug-finder    "Funcionalidade ou código"
 ```
 
 ---

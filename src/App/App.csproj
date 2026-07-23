@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>FutSimulator.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\World\World.csproj" />
+    <ProjectReference Include="..\DataLoader\DataLoader.csproj" />
+    <ProjectReference Include="..\Season\Season.csproj" />
+    <ProjectReference Include="..\Draft\Draft.csproj" />
+    <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
+    <ProjectReference Include="..\CompetitionSystem\CompetitionSystem.csproj" />
+    <ProjectReference Include="..\Stats\Stats.csproj" />
+    <ProjectReference Include="..\Persistence\Persistence.csproj" />
+    <ProjectReference Include="..\Debug\Debug.csproj" />
+    <ProjectReference Include="..\Presentation.Text\Presentation.Text.csproj" />
+    <ProjectReference Include="..\Presentation.TwoD\Presentation.TwoD.csproj" />
+  </ItemGroup>
+</Project>
