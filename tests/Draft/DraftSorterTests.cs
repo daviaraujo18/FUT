@@ -102,19 +102,19 @@ public class DraftSorterTests
         var sorter = new DraftSorter();
         var engine = new RandomEngine(12345);
 
-        var slots = new List<Posicao>
+        var slots = new List<SlotPosicional>
         {
-            Posicao.Goleiro,
-            Posicao.Zagueiro,
-            Posicao.Zagueiro,
-            Posicao.LateralDireito,
-            Posicao.LateralEsquerdo,
-            Posicao.Meia,
-            Posicao.Meia,
-            Posicao.Meia,
-            Posicao.MeiaAtacante,
-            Posicao.CentroAvante,
-            Posicao.CentroAvante,
+            new(Posicao.Goleiro, TipoSlot.Titular, 0),
+            new(Posicao.Zagueiro, TipoSlot.Titular, 1),
+            new(Posicao.Zagueiro, TipoSlot.Titular, 2),
+            new(Posicao.LateralDireito, TipoSlot.Titular, 3),
+            new(Posicao.LateralEsquerdo, TipoSlot.Titular, 4),
+            new(Posicao.Meia, TipoSlot.Titular, 5),
+            new(Posicao.Meia, TipoSlot.Titular, 6),
+            new(Posicao.Meia, TipoSlot.Titular, 7),
+            new(Posicao.MeiaAtacante, TipoSlot.Titular, 8),
+            new(Posicao.CentroAvante, TipoSlot.Titular, 9),
+            new(Posicao.CentroAvante, TipoSlot.Titular, 10),
         };
 
         // Act
@@ -127,8 +127,8 @@ public class DraftSorterTests
         foreach (var slot in result.Value)
         {
             Assert.Equal(5, slot.Candidatos.Count);
-            Assert.Equal(slots[slot.IndiceSlot], slot.Posicao);
-            Assert.All(slot.Candidatos, j => Assert.Equal(slots[slot.IndiceSlot], j.PosicaoPrincipal));
+            Assert.Equal(slots[slot.IndiceSlot].Posicao, slot.Posicao);
+            Assert.All(slot.Candidatos, j => Assert.Equal(slots[slot.IndiceSlot].Posicao, j.PosicaoPrincipal));
         }
     }
 
@@ -143,7 +143,9 @@ public class DraftSorterTests
         var pool = CriarPool(clube,
             goleiros: 10, zagueiros: 20, laterais: 10, meias: 30, atacantes: 25);
 
-        var slots = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        Assert.True(slotsResult.IsSuccess);
+        var slots = slotsResult.Value;
 
         var engine1 = new RandomEngine(42);
         var engine2 = new RandomEngine(42);
@@ -190,7 +192,9 @@ public class DraftSorterTests
         var engine = new RandomEngine(999);
 
         // 20 slots (4-4-2 com 11 titulares + 9 reservas)
-        var slots = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        Assert.True(slotsResult.IsSuccess);
+        var slots = slotsResult.Value;
 
         // Act
         var result = sorter.SortearSlots(participante, slots, pool, engine);
@@ -223,7 +227,7 @@ public class DraftSorterTests
         var sorter = new DraftSorter();
         var engine = new RandomEngine(777);
 
-        var slots = new List<Posicao> { Posicao.Goleiro };
+        var slots = new List<SlotPosicional> { new(Posicao.Goleiro, TipoSlot.Titular, 0) };
 
         // Act
         var result = sorter.SortearSlots(participante, slots, pool, engine);
@@ -241,7 +245,7 @@ public class DraftSorterTests
         var clubePool = CriarClube("poolX", "Pool");
         var pool = CriarPool(clubePool, 10, 10, 10, 10, 10);
         var engine = new RandomEngine(1);
-        var slots = new List<Posicao> { Posicao.Goleiro };
+        var slots = new List<SlotPosicional> { new(Posicao.Goleiro, TipoSlot.Titular, 0) };
 
         var result = sorter.SortearSlots(null!, slots, pool, engine);
 
@@ -258,7 +262,7 @@ public class DraftSorterTests
         var pool = CriarPool(clube, 10, 10, 10, 10, 10);
         var engine = new RandomEngine(1);
 
-        var result = sorter.SortearSlots(participante, new List<Posicao>(), pool, engine);
+        var result = sorter.SortearSlots(participante, new List<SlotPosicional>(), pool, engine);
 
         Assert.True(result.IsFailure);
         Assert.Equal("SLOTS_VAZIOS", result.Error.Code);
@@ -271,7 +275,7 @@ public class DraftSorterTests
         var participante = CriarParticipante(clube);
         var sorter = new DraftSorter();
         var engine = new RandomEngine(1);
-        var slots = new List<Posicao> { Posicao.Goleiro };
+        var slots = new List<SlotPosicional> { new(Posicao.Goleiro, TipoSlot.Titular, 0) };
 
         var result = sorter.SortearSlots(participante, slots, null!, engine);
 
@@ -286,7 +290,7 @@ public class DraftSorterTests
         var participante = CriarParticipante(clube);
         var sorter = new DraftSorter();
         var pool = CriarPool(clube, 10, 10, 10, 10, 10);
-        var slots = new List<Posicao> { Posicao.Goleiro };
+        var slots = new List<SlotPosicional> { new(Posicao.Goleiro, TipoSlot.Titular, 0) };
 
         var result = sorter.SortearSlots(participante, slots, pool, null!);
 
@@ -307,13 +311,13 @@ public class DraftSorterTests
         var sorter = new DraftSorter();
         var engine = new RandomEngine(7777);
 
-        var slots = new List<Posicao>
+        var slots = new List<SlotPosicional>
         {
-            Posicao.Goleiro,
-            Posicao.Zagueiro,
-            Posicao.LateralDireito,
-            Posicao.Meia,
-            Posicao.CentroAvante,
+            new(Posicao.Goleiro, TipoSlot.Titular, 0),
+            new(Posicao.Zagueiro, TipoSlot.Titular, 1),
+            new(Posicao.LateralDireito, TipoSlot.Titular, 2),
+            new(Posicao.Meia, TipoSlot.Titular, 3),
+            new(Posicao.CentroAvante, TipoSlot.Titular, 4),
         };
 
         // Act
@@ -345,7 +349,9 @@ public class DraftSorterTests
         var pool = CriarPool(clube,
             goleiros: 10, zagueiros: 20, laterais: 10, meias: 30, atacantes: 25);
 
-        var slots = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        Assert.True(slotsResult.IsSuccess);
+        var slots = slotsResult.Value;
 
         var sorter = new DraftSorter();
         var engine1 = new RandomEngine(100);
@@ -397,7 +403,7 @@ public class DraftSorterTests
         var sorter = new DraftSorter();
         var engineBase = new RandomEngine(5555);
 
-        var slots = new List<Posicao> { Posicao.Goleiro, Posicao.Zagueiro };
+        var slots = new List<SlotPosicional> { new(Posicao.Goleiro, TipoSlot.Titular, 0), new(Posicao.Zagueiro, TipoSlot.Titular, 1) };
 
         // Act
         var resultA = sorter.SortearSlots(participanteA, slots, pool, engineBase);

@@ -12,7 +12,7 @@ public sealed class DraftSorter : IDraftSorter
 {
     public Result<IReadOnlyList<SlotSorteio>> SortearSlots(
         ClubeParticipante clube,
-        IReadOnlyList<Posicao> slotsPosicionais,
+        IReadOnlyList<SlotPosicional> slotsPosicionais,
         DraftPool pool,
         IRandomEngine randomEngine)
     {
@@ -25,21 +25,19 @@ public sealed class DraftSorter : IDraftSorter
         if (randomEngine is null)
             return Error.From("NULL_ENGINE", "A RandomEngine não pode ser nula.");
 
-        // Conjunto de IDs dos jogadores já sorteados para slots anteriores
-        // Garante que um mesmo jogador não seja candidato a dois slots do mesmo clube.
         var sorteados = new HashSet<JogadorId>();
         var resultados = new List<SlotSorteio>(slotsPosicionais.Count);
 
         for (int i = 0; i < slotsPosicionais.Count; i++)
         {
-            var posicao = slotsPosicionais[i];
+            var posicao = slotsPosicionais[i].Posicao;
 
             // RN-29 / ADR-006: sub-stream derivado da seed mestre + contexto específico
             var subEngine = randomEngine.Derive($"draft_sort_{clube.Clube.Id}_{i}");
 
-            // Obter candidatos disponíveis da posição, excluindo já sorteados
+            // Obter candidatos disponíveis da posição (primária ou secundária), excluindo já sorteados
             var candidatosDisponiveis = pool
-                .ObterPorPosicao(posicao)
+                .ObterPorPosicaoOuSecundaria(posicao)
                 .Where(j => !sorteados.Contains(j.Id))
                 .ToList();
 

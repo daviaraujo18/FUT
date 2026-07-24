@@ -54,7 +54,7 @@ public sealed class DraftPool
 
         var jogadoresDoPool = todosJogadores
             .Where(j => clubesIds.Contains(j.ClubeOrigem))
-            .Distinct()
+            .DistinctBy(j => j.Id)
             .ToList()
             .AsReadOnly();
 
@@ -77,5 +77,13 @@ public sealed class DraftPool
         return _porPosicao.TryGetValue(posicao, out var jogadores)
             ? jogadores
             : Array.Empty<Jogador>();
+    }
+
+    public IReadOnlyList<Jogador> ObterPorPosicaoOuSecundaria(Posicao posicao)
+    {
+        return _jogadores
+            .Where(j => j.PosicaoPrincipal == posicao || j.PosicoesSecundarias.Contains(posicao))
+            .ToList()
+            .AsReadOnly();
     }
 }

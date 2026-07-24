@@ -14,7 +14,7 @@ public sealed class Temporada : ITemporada
         Id = TemporadaId.New();
         Seed = seed;
         Estado = SeasonState.DraftPendente;
-        DataDeCriacao = DateTime.UtcNow;
+        DataDeCriacao = default;
     }
 
     public Result<Temporada> AvancarParaEmAndamento()

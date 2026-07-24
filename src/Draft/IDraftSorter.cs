@@ -24,7 +24,7 @@ public interface IDraftSorter
     /// </returns>
     Result<IReadOnlyList<SlotSorteio>> SortearSlots(
         ClubeParticipante clube,
-        IReadOnlyList<Posicao> slotsPosicionais,
+        IReadOnlyList<SlotPosicional> slotsPosicionais,
         DraftPool pool,
         IRandomEngine randomEngine);
 }

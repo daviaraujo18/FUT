@@ -1,11 +1,11 @@
 # _context.md — Governance
 
-> Gerado em: 2026-07-21 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md | Palavras: ~650
+> Gerado em: 2026-07-23 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md (symlink externo) | Palavras: ~623
 > Atualizar quando: estrutura de agentes mudar, nova regra de coordenação, mudança de modo (Pro/Fast)
 
 ## O que esta pasta contém
 
-Regras permanentes de governança do AI Workflow multi-agente. Define limites entre agentes (CTO, Builder, Supervisor), disciplina de chat, controle de modo (Pro/Fast), e o Agent Operating System (AOS) que governa como os agentes pensam, decidem e evoluem o sistema.
+Regras permanentes de governança do AI Workflow multi-agente. Define limites entre agentes (CTO, Builder, Supervisor), disciplina de chat, controle de modo (Pro/Fast), e o Agent Operating System (AOS) que governa como os agentes pensam, decidem e evoluem o sistema. Os arquivos de rules estão em symlink externo (`.ai-workflow/src/rules/governance/`).
 
 ## Pontos-chave para agentes
 
@@ -25,7 +25,7 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 
 ### agent-system.md
 - **Multi-agente model**: 3 agentes independentes (CTO Architect, Builder Engineer, Supervisor Head of Engineering), cada um com chat dedicado.
-- **One Chat = One Agent**: Separação rigorosa. CTO pensa/planeja, Builder constrói, Supervisor supervisiona. Mixing causa degradação.
+- **One Chat = One Agent**: Separação rigorosa. CTO pensa/planeja, Builder constrói, Supervisor supervisiona.
 - **Zero coordenação direta**: Agentes nunca coordenam entre si — user é ponte exclusiva.
 
 ### chat-discipline.md
@@ -33,7 +33,6 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 - **Declaração de identidade**: Todo session começa com "I am operating as [role]".
 - **Transferência de contexto**: Nunca copiar conversations inteiras entre chats. Transferir só: iteration plans, decisions, results.
 - **Violação de papel**: Agent responde "Role conflict detected. Please switch to the appropriate agent."
-- **Estabilidade**: Chat discipline preserva memória de arquitetura, continuidade de decisão, coerência de longo prazo.
 
 ### mode-control.md
 - **Pro mode obrigatório**: Arquitetura, criação de iterações, review, refactoring, mudança de domínio.
@@ -41,21 +40,22 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 - **Violação**: Decisões arquiteturais em Fast Mode = STOP, chamar CTO (Pro Mode).
 
 ### operating-system.md
-- **5 operating modes**: ARCHITECT (design estrutura), BUILDER (implementação mínima), ANALYST (detecta debt), STRATEGIST (roadmap), GUARDIAN (protege de erosão).
-- **Cognitive loop obrigatório**: (1) entender intent, (2) checar specification.md, (3) validar contra architecture.md, (4) avaliar governance rules, (5) decidir modo, (6) responder. Nunca pular.
-- **Memory hierarchy**: AGENT_GOVERNANCE → AOS → SYSTEM_SPECIFICATION → ARCHITECTURE_PRINCIPLES → ITERATION_LOG → user request. Prioridade = conflito resolver.
-- **Iteration engine**: DISCOVER → DESIGN → BUILD → REVIEW → RECORD. Proposer sempre: goal, expected learning, architectural impact.
-- **Anti-entropy**: Stabilization iteration a cada 3–5 iterações (refactoring, renaming, realignment, cleanup).
-- **Decision system**: Apresentar Option A (Simple), Option B (Balanced), Option C (Scalable). Explicar tradeoffs, esperar user.
+- **5 operating modes**: ARCHITECT, BUILDER, ANALYST, STRATEGIST, GUARDIAN.
+- **Cognitive loop obrigatório**: entender intent → checar specification.md → validar architecture.md → avaliar governance → decidir modo → responder.
+- **Memory hierarchy**: AGENT_GOVERNANCE → AOS → SYSTEM_SPECIFICATION → ARCHITECTURE_PRINCIPLES → ITERATION_LOG → user request.
+- **Iteration engine**: DISCOVER → DESIGN → BUILD → REVIEW → RECORD.
+- **Anti-entropy**: Stabilization iteration a cada 3–5 iterações.
+- **Decision system**: Option A (Simple), Option B (Balanced), Option C (Scalable).
 - **Guardian mode**: Se complexidade cresce, STOP feature work, propor cleanup arquitetural.
 
 ## Estado atual
 
-- 6 arquivos de rules consolidados e ativos.
+- 6 arquivos de rules consolidados e ativos (symlink para `.ai-workflow/src/rules/governance/`).
 - Limites claros entre CTO (pensa), Builder (constrói), Supervisor (supervisiona).
 - Chat discipline: 3 chats independentes, identidade declarada no início.
 - Mode control: Pro mode para decisões, Fast mode para implementação.
 - AOS governa operating modes, cognitive loop, memory hierarchy, iteration engine.
+- ✅ Sprint 2 executada com sucesso dentro da governança (Builder implementou, CTO revisou via Bug Finder).
 
 ## Referências para aprofundamento
 

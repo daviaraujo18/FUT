@@ -1,70 +1,43 @@
-# Progress — Contexto
+# _context.md — Progress
 
-## Estado atual do AI Workflow
+> Gerado em: 2026-07-23 | Fontes: implementation_plan.md, iteration_1.md, iteration_2.md | Palavras: ~387
+> Atualizar quando: sprint concluída, novo iteration_N.md, mudança no implementation_plan.md
 
-- **Fase concluída**: Brainstorm (2026-07-21) + Summarizer (2026-07-21).
-- **Fase pendente**: CTO para decisões de stack técnica e ADRs; em seguida, project-planner e sprint-planner.
+## O que esta pasta contém
 
-## O que foi produzido no Brainstorm
+Plano de implementação macro (11 sprints, 6 épicos, Gantt) e detalhamento de cada sprint concluída. `implementation_plan.md` é a visão mestra do projeto inteiro; `iteration_N.md` contém user stories, critérios de aceite, tarefas e status de cada sprint individual.
 
-### Inception (especificação do produto)
-- `docs/inception/vision.md` — visão consolidada, papel do usuário (treinador), scopo do MVP, public-alvo, roadmap oficial (7 marcos), fora de escopo.
-- `docs/inception/specification.md` — 29 RF (ciclo de temporada, Draft, simulação, persistência, dados, debug), 30 RN invioláveis (Match Engine única, determinismo, elenco imutável, Draft global, competições, dados externos, papel do usuário), 11 NFR de performance/determinismo/modularidade/persistência/extensibilidade.
+## Pontos-chave para agentes
 
-### Analysis (modelo de domínio)
-- `docs/analysis/full_domain_model.md` — 5 blocos (Mundo estático, Temporada, Competição, Simulação, Resultado), cadeia de composição (Clube → ClubeParticipante → Elenco → Escalação → TeamIdentity → Match Engine), ciclo de vida completo, invariantes de domínio, notas sobre transientes (MatchState não é persistido).
+### implementation_plan.md
+- **11 sprints** em 6 épicos, stack C#/.NET 8, Event Bus in-process (ADR-007), RandomEngine central (ADR-006), persistência JSON versionado (ADR-003), testes xUnit com replay deterministico (ADR-008).
+- **Sprint 2 status**: atualizado de `Planejada` para **Concluída** (2026-07-23).
+- **Sprint 11** bloqueada pelo ADR-002 (motor 2D) — não pode iniciar até decisão.
+- Matriz de rastreabilidade RF/RN/NFR x Sprints completa (433 linhas).
 
-### Architecture (esqueletos)
-- `docs/architecture/architecture.md`, `decisions.md`, `systems.md`, `integration.md` — estrutura aguardando CTO para preencher decisions (ADRs) e detalhes técnicos.
+### iteration_1.md (Sprint 1 — Foundation)
+- Sprint 1 concluída: Core (RandomEngine, IEventBus, tipos-base), DataLoader (JSON parsing/validação com fail-fast), World (Clube, Jogador, Estádio, CompetitionConfig), estrutura de solution .NET 8 com 13 projetos.
+- Cobertura: RF-26, RF-27, RN-23, RN-29, RN-30 (estrutural), NFR-06, NFR-07, NFR-11.
 
-### Governance (regras de coordenação)
-- `docs/governance/rules/` — 6 arquivos **já preenchidos**: `agent-boundaries.md` (matriz de responsabilidades), `agent-governance.md` (princípios permanentes), `agent-system.md` (3 agentes: CTO/Builder/Supervisor), `chat-discipline.md` (3 chats separados), `mode-control.md` (Pro/Fast control), `operating-system.md` (5 operating modes, cognitive loop, memory hierarchy).
+### iteration_2.md (Sprint 2 — Season + Draft System)
+- **Sprint 2 COMPLETA**: todas as 10 tarefas implementadas e testadas.
+- **Entidades implementadas**: Season (máquina de estados `draft_pendente → em_andamento → encerrada`), ClubeParticipante, DraftPool, DraftSorter, DraftChoiceHandler (stub user + IA aleatória), DraftOrchestrator, Elenco, FormacaoValidator, DraftLog.
+- **Testes**: determinismo do Draft (seed reproduzível), ciclo de vida da Season, elenco de 20 jogadores sem duplicação.
+- **Cobertura de requisitos**: RF-01 a RF-03, RF-09 a RF-13; RN-10 a RN-19, RN-29, RN-30.
+- **Bugs resolvidos**: todos B1-B4 bloqueadores e 12+1 bugs do Bug Finder corrigidos.
 
-### Technical (regras de código)
-- `docs/technical/rules/language-rules.md` — **já preenchido** com regras de idioma e nomenclatura.
+## Estado atual
 
-### Glossary
-- `docs/glossary.md` — definições oficiais de termos de domínio (Temporada, Draft, ClubeParticipante, Elenco, Formação, Escalação, TeamIdentity, Match Engine, etc.).
-
-### Raw (histórico preservado)
-- `docs/raw/CAP_*.md` — 42 arquivos com material bruto original (GDS), preservado como referência histórica, fora do fluxo oficial do AI Workflow.
-
-## Decisões-chave travadas no Brainstorm
-
-- Fut Simulator é um **simulador de temporada** (single-player offline). Partida é unidade, não objetivo.
-- Papel do usuário: **treinador apenas**. Sem mercado, finanças, contratações, evolução de jogadores.
-- Toda temporada começa com **Draft global obrigatório**. Elenco fixo (20 jogadores) até fim da temporada.
-- **Formação escolhida antes do Draft é permanente** durante a temporada.
-- **Match Engine única** — partida assistida e não assistida rodam a mesma engine, só muda renderização.
-- Dados carregados de **arquivos externos** (JSON/CSV). Agnóstico de licenciamento.
-- **Determinismo total**: mesma seed + mesmas entradas → mesma sequência de eventos.
-- Fadiga existe **intra-partida apenas**. Atributos estáticos na temporada.
-- NFRs: rodada ≤5s, temporada ≤3min (sem renderização).
-- Save/load **entre partidas apenas**. MatchState não é persistido.
-
-## Próximos passos do workflow (ordem recomendada)
-
-1. ✅ **`summarizer`** (concluído 2026-07-21) — gerou `_context.md` para `docs/governance/`, `docs/inception/`, `docs/analysis/` (compressão de contexto por pasta, ≤800 palavras cada).
-
-2. **`cto`** — sessão dedicada de arquitetura para decidir stack técnica (backend: Node/Python/Go, BD relacional/não-relacional, frontend: React/Vue/CLI), registrar ADRs em `docs/architecture/decisions.md`, detalhar `systems.md` (arquitetura modular) e `integration.md` (camadas).
-
-3. **`project-planner`** — a partir da especificação + arquitetura decidida, montar `implementation_plan.md` com todas as sprints do MVP (7 marcos do roadmap oficial: DB, Draft, Team Setup, Match Engine, Competition System, Full Season Simulation, Statistics).
-
-4. **`sprint-planner`** — detalhar a primeira sprint (e.g., "Database & Data Loading") em tarefas atômicas com user stories e critérios de aceite.
-
-5. **`code-specialist`** — implementação.
-
-## Notas sobre governança
-
-- Estrutura multi-agente: **CTO** (pensa/arquitetura), **Builder** (constrói/código), **Supervisor** (supervisiona/review).
-- Cada agente opera em **chat dedicado**, **nunca mistura roles**.
-- **Pro mode** para arquitetura/design, **Fast mode** para implementação repetitiva.
-- **Specification.md é fonte de verdade**: documentação governa código.
-- **Cognitive loop obrigatório**: entender intent → checar spec → validar arquitetura → avaliar governance → decidir modo → responder.
+- ✅ **Sprint 1 (Foundation)** — Concluída (Core + DataLoader + World)
+- ✅ **Sprint 2 (Season + Draft)** — **Concluída** (todas as 10 tarefas implementadas, bugs corrigidos)
+- ⬜ **Sprint 3 (Team Setup)** — Próxima (Formação + Escalação + TeamIdentity)
+- ⬜ **Stack técnica**: C#/.NET 8 decidido (ADR-001). Próximo: ADR-002 (renderização 2D) ainda pendente.
+- ⬜ **Status do implementation_plan**: Sprint 2 atualizada para Concluída.
 
 ## Referências para aprofundamento
 
-- Para **especificação completa** → `docs/inception/specification.md`
+- Para **plano macro completo (todas sprints, épicos, Gantt)** → `docs/progress/implementation_plan.md`
+- Para **detalhe da Sprint 1 (Foundation)** → `docs/progress/iteration_1.md`
+- Para **detalhe da Sprint 2 (Season + Draft)** → `docs/progress/iteration_2.md`
+- Para **especificação de requisitos (RF/RN/NFR)** → `docs/inception/specification.md`
 - Para **modelo de domínio** → `docs/analysis/full_domain_model.md`
-- Para **regras de governança** → `docs/governance/rules/`
-- Para **roadmap do MVP** → `docs/inception/vision.md` (seção 7)

@@ -1,8 +1,15 @@
 namespace FutSimulator.Season;
 
-/// <summary>
-/// Representa a formação tática de um clube na temporada.
-/// Permanente durante toda a temporada (RN-18).
-/// Será expandida na Sprint 3 com slots posicionais e validações.
-/// </summary>
-public readonly record struct Formacao(string Nome);
+public readonly record struct Formacao
+{
+    public string Nome { get; }
+    public IReadOnlyList<SlotPosicional> Slots { get; }
+
+    public Formacao(string nome)
+    {
+        Nome = nome;
+        Slots = !string.IsNullOrWhiteSpace(nome)
+            ? FormacaoHelper.ObterSlots(nome).Match(s => s, _ => Array.Empty<SlotPosicional>())
+            : Array.Empty<SlotPosicional>();
+    }
+}

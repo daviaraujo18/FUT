@@ -9,8 +9,8 @@ public interface IClubeParticipante
     Clube Clube { get; }
     IReadOnlyList<Jogador> Elenco { get; }
     Formacao Formacao { get; }
-    object? TeamIdentity { get; }
-    object? Escalacao { get; }
+    TeamIdentity? TeamIdentity { get; set; }
+    Escalacao? Escalacao { get; set; }
 
     /// <summary>
     /// Preenche o elenco com a lista de jogadores fornecida.

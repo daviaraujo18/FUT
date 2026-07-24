@@ -5,14 +5,14 @@ namespace FutSimulator.Season;
 
 public sealed class ClubeParticipante : IClubeParticipante
 {
-    private readonly List<Jogador> _elenco = new();
+    private Elenco? _elenco;
 
     public ClubeParticipanteId Id { get; }
     public Clube Clube { get; }
-    public IReadOnlyList<Jogador> Elenco => _elenco.AsReadOnly();
+    public IReadOnlyList<Jogador> Elenco => _elenco?.Jogadores ?? Array.Empty<Jogador>();
     public Formacao Formacao { get; }
-    public object? TeamIdentity { get; private set; }
-    public object? Escalacao { get; private set; }
+    public TeamIdentity? TeamIdentity { get; set; }
+    public Escalacao? Escalacao { get; set; }
 
     public ClubeParticipante(Clube clube, Formacao formacao)
     {
@@ -23,13 +23,16 @@ public sealed class ClubeParticipante : IClubeParticipante
 
     public Result<ClubeParticipante> PreencherElenco(IReadOnlyList<Jogador> jogadores)
     {
-        if (_elenco.Count > 0)
+        if (_elenco is not null)
             return Error.From(
                 "ELENCO_ALREADY_FILLED",
-                $"O elenco do clube {Clube.Nome} já foi preenchido."
-            );
+                $"O elenco do clube {Clube.Nome} já foi preenchido.");
 
-        _elenco.AddRange(jogadores);
+        var criarResult = Elenco.Criar(jogadores);
+        if (criarResult.IsFailure)
+            return criarResult.Error;
+
+        _elenco = criarResult.Value;
         return this;
     }
 }

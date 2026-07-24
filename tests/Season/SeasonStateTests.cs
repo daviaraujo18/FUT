@@ -21,7 +21,7 @@ public class SeasonStateTests
         Assert.NotEqual(default, temporada.Id);
         Assert.Equal(seedEsperada, temporada.Seed);
         Assert.Equal(SeasonState.DraftPendente, temporada.Estado);
-        Assert.True(temporada.DataDeCriacao <= DateTime.UtcNow);
+        Assert.Equal(default, temporada.DataDeCriacao);
     }
 
     [Fact]
@@ -138,5 +138,19 @@ public class SeasonStateTests
         var id = TemporadaId.New();
 
         Assert.NotEqual(default, id.Value);
+    }
+
+    [Fact]
+    public void CriarDuasTemporadas_MesmoSeed_AmbasCriadasComSucesso()
+    {
+        var t1 = new Temporada(seed: 42);
+        var t2 = new Temporada(seed: 42);
+
+        Assert.NotEqual(default, t1.Id);
+        Assert.NotEqual(default, t2.Id);
+        Assert.NotEqual(t1.Id, t2.Id);
+        Assert.Equal(t1.Seed, t2.Seed);
+        Assert.Equal(SeasonState.DraftPendente, t1.Estado);
+        Assert.Equal(SeasonState.DraftPendente, t2.Estado);
     }
 }

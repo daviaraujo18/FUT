@@ -1,6 +1,6 @@
 # _context.md — Inception
 
-> Gerado em: 2026-07-21 | Fontes: vision.md, specification.md | Palavras: ~750
+> Gerado em: 2026-07-23 | Fontes: vision.md, specification.md | Palavras: ~720
 > Atualizar quando: escopo MVP mudar, novo RF/RN/NFR, marco de valor redefinido
 
 ## O que esta pasta contém
@@ -29,55 +29,55 @@ Visão de produto e especificação técnica do Fut Simulator. Define escopo do 
 
 O MVP entrega loop macro completo (7 marcos): Banco de dados → Draft → Team Setup → Match Engine → Competition System → Simulação completa → Estatísticas.
 
-### Requisitos Funcionais (29 RF) — Agrupados por Area
+### Requisitos Funcionais (29 RF)
 
-**Ciclo de temporada** (RF-01–08): Iniciar temporada, escolher formação (permanente), executar Draft global, configurar escalação inicial + TeamIdentity, gerar calendário (Brasileirão 38 rodadas + Copa do Brasil + Libertadores), avançar partida por partida, apresentar campeões/estatísticas.
+**Ciclo de temporada** (RF-01–08): Iniciar temporada, formação permanente, Draft global, escalação + TeamIdentity, calendário (Brasileirão + Copa do Brasil + Libertadores), avançar partida a partida, estatísticas finais.
 
-**Draft** (RF-09–13): Pool = todos jogadores Série A + estrangeiros Libertadores. Para cada slot: sortear 5 candidatos da posição, escolher 1 (user ou IA aleatória). Draft termina em 20 jogadores (11 titulares + 9 reservas).
+**Draft** (RF-09–13): Pool global de jogadores; 5 candidatos por slot posicional; user escolhe 1, IA aleatória escolhe 1; 20 jogadores exatos.
 
-**Preparação de partida** (RF-14–15): Antes de cada partida, ajustar escalação + TeamIdentity. Validar que escalação respeita formação e TeamIdentity está definida.
+**Preparação** (RF-14–15): Ajustar escalação + TeamIdentity antes de cada partida; validar contra formação.
 
-**Simulação de partida** (RF-16–20): User escolhe assistir (2D/texto, 1x/2x/4x/8x) ou simular sem renderização. Durante partida: fazer substituições/ajustes táticos. Match Engine simula 2 tempos 45min + acréscimos (faltas, cartões, impedimento, laterais, escanteios, tiros de meta, pênaltis). Em mata-mata com empate: aplicar KnockoutRules (prorrogação/pênaltis). Persistir: placar, log de eventos, estatísticas jogadores, classificação.
+**Simulação** (RF-16–20): Assistir (2D/texto, 1x–8x) ou simular sem renderização; substituições/ajustes; regras completas (faltas, cartões, impedimento, escanteios, pênaltis); KnockoutRules em mata-mata.
 
-**Rodada** (RF-21–22): Rodada agrupa partidas simultâneas. Mesma Match Engine para user e demais. Após rodada: atualizar classificações, artilharia, estatísticas, resumo.
+**Rodada** (RF-21–22): Partidas simultâneas, mesma Match Engine; atualizar classificações/estatísticas pós-rodada.
 
-**Persistência** (RF-23–25): User salva entre partidas (contém temporada, competições, calendário, classificações, estatísticas, elencos, TeamIdentity, escalações — **não** MatchState). Load retoma exatamente do ponto anterior.
+**Persistência** (RF-23–25): Save entre partidas (temporada, competições, elencos — **não** MatchState); load reconstrói exatamente.
 
-**Dados** (RF-26–27): Carregar clubes, jogadores, estádios, competições de arquivos externos (JSON/CSV). Validar integridade; fail-fast se dados obrigatórios ausentes.
+**Dados** (RF-26–27): Carregar de JSON/CSV externo; fail-fast em dados ausentes.
 
-**Debug e explicabilidade** (RF-28–29): Modo debug: inspecionar qualquer decisão Utility AI (candidatos, scores, ação). Log de eventos acessível.
+**Debug** (RF-28–29): Inspecionar decisões Utility AI; log de eventos acessível.
 
-### Regras de Negócio Invioláveis (30 RN) — Agrupadas por Area
+### Regras de Negócio (30 RN)
 
-**Match Engine (RN-01–06)**: Nenhum evento é scriptado; tudo emerge de Utility AI + Probability Engine. IA não conhece identidade de jogador (proibir "se X then Y"). Overall é apenas para apresentação, proibido em cálculos. Zero favorecimento artificial. Toda decisão justificável (debug). Match Engine única responsável por alterar MatchState.
+**Match Engine** (RN-01–06): Zero scripts; IA sem identidade de jogador; Overall só p/ exibição; zero favorecimento; toda decisão justificável; só Match Engine muta MatchState.
 
-**Engine única (RN-07–09)**: Uma e apenas uma Match Engine. Proibir motor "rápido" ou simplificado. Partida assistida/não-assistida mesma engine, só renderização muda. Estatísticas derivadas exclusivamente de log de EventoDePartida.
+**Engine única** (RN-07–09): Mesma engine p/ partidas assistidas/não-assistidas; estatísticas só do log.
 
-**Temporada (RN-10–13)**: Toda temporada começa com Draft global obrigatório. Elenco imutável do fim do Draft até fim da temporada (zero transferências). Atributos jogadores estáticos durante temporada (zero evolução/lesão/forma). Fadiga existe intra-partida apenas; full recovery entre partidas.
+**Temporada** (RN-10–13): Draft obrigatório; elenco imutável; atributos estáticos; fadiga intra-partida apenas.
 
-**Draft (RN-14–19)**: Global e simultâneo. Sorteia 5 candidatos posicionais, escolhe 1. Zero vantagem informacional. IA escolhe aleatoriamente (proibir enviesar por atributo). 20 jogadores exatos. Formação escolhida antes do Draft é permanente. Cada jogador do pool pertence a um único elenco.
+**Draft** (RN-14–19): Global e simultâneo; 5 candidatos posicionais; IA aleatória; 20 jogadores; formação permanente; zero duplicação.
 
-**Competições (RN-20–22)**: Regras declarativas em CompetitionConfig. Proibir lógica de competição hardcoded na Match Engine. Clube estrangeiro participa só Libertadores. Gol fora de casa é proibido como critério de desempate.
+**Competições** (RN-20–22): Regras declarativas em CompetitionConfig; estrangeiros só Libertadores; sem gol fora.
 
-**Dados (RN-23)**: Só carregam de arquivos externos. Zero dados embutidos no código. Zero geração fictícia silenciosa.
+**Dados** (RN-23): Só de arquivos externos, sem geração fictícia.
 
-**Papel do usuário (RN-24–26)**: Exclusivamente treinador. Proibir mercado/finanças/contratações/evolução. User intervém só via substituições, TeamIdentity, ajustes táticos. Nunca alterar MatchState diretamente.
+**Papel do usuário** (RN-24–26): Exclusivamente treinador; sem mercado/finanças; sem alteração direta de MatchState.
 
-**Setup obrigatório (RN-27–28)**: Toda partida exige TeamIdentity válida para ambos clubes. Exige escalação válida de acordo com formação.
+**Setup** (RN-27–28): TeamIdentity e escalação válida obrigatórias.
 
-**Aleatoriedade e determinismo (RN-29–30)**: Toda aleatoriedade vem de RandomEngine central. Mesma BD + configuração + seed + entradas do usuário → mesma sequência de eventos (determinismo total).
+**Aleatoriedade** (RN-29–30): RandomEngine central; determinismo total (mesma seed → mesmos eventos).
 
-### Requisitos Não-Funcionais (11 NFR) — Agrupados
+### Requisitos Não-Funcionais (11 NFR)
 
-**Performance** (NFR-01–03): Rodada completa Brasileirão (10 partidas) ≤5s sem renderização. Temporada completa (38 rodadas + Copa + Libertadores) ≤3min sem renderização. Partida assistida tempo real em 1x, com 2x/4x/8x disponível.
+**Performance** (NFR-01–03): Rodada ≤5s, temporada ≤3min; velocidades 1x–8x.
 
-**Determinismo/Reprodutibilidade** (NFR-04–05): Partida reproduzível a partir de estado inicial + seed + entradas do user. Log de eventos suficiente para reconstruir narrativa completa.
+**Determinismo** (NFR-04–05): Partida reproduzível; log reconstrói narrativa.
 
-**Modularidade/Agnosticismo** (NFR-06–07): Arquitetura modular, desacoplada. Trocar camada de apresentação/persistência/I/O sem tocar Match Engine. Documentação agnóstica de stack.
+**Modularidade** (NFR-06–07): Trocar camadas sem tocar Match Engine; docs agnósticas.
 
-**Persistência** (NFR-08–09): Save/load só entre partidas, nunca durante. Save é auto-suficiente.
+**Persistência** (NFR-08–09): Save/load só entre partidas; save auto-suficiente.
 
-**Extensibilidade** (NFR-10–11): Novas competições só via CompetitionConfig, zero alteração Match Engine. Dados editáveis pela comunidade.
+**Extensibilidade** (NFR-10–11): Novas competições via config; dados editáveis pela comunidade.
 
 ## Estado atual
 
@@ -87,6 +87,7 @@ O MVP entrega loop macro completo (7 marcos): Banco de dados → Draft → Team 
 - 11 NFR definidos (Performance, Determinismo, Modularidade, Persistência, Extensibilidade).
 - MVP scope claro com 7 marcos de roadmap.
 - Fora de escopo: Multiplayer, Mercado, Finanças, Evolução de Jogadores, Lesões, Seleções, Editor Gráfico.
+- ✅ **Sprint 2 implementada**: código de Season + Draft System confirma RN-10 a RN-19, RN-29, RN-30 (Draft obrigatório, elenco imutável, Draft global, 5 candidatos, IA aleatória, 20 jogadores, formação permanente, zero duplicação, RandomEngine central, determinismo).
 
 ## Referências para aprofundamento
 

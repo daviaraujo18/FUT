@@ -340,4 +340,118 @@ public class DraftPoolTests
         // Jogadores do clube não participante (c099) não devem estar no pool
         Assert.DoesNotContain(pool.Jogadores, j => j.ClubeOrigem == clubes[5].Id);
     }
+
+    // ──────────────────────────────────────────────
+    // Edge case: pool vazio (0 jogadores dos participantes)
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void CriarPool_ComPoolVazio_RetornaPoolVazio()
+    {
+        // Arrange: clube participante sem jogadores associados
+        var clube = CriarClube("cVazioPool", "Vazio Pool");
+        var outroClube = CriarClube("cOutro", "Outro Clube");
+
+        // Jogador pertence a outro clube, nao ao participante
+        var jogador = CriarJogador("jOutro", "Forasteiro", Posicao.Goleiro, outroClube.Id);
+
+        var participantes = new List<ClubeParticipante> { CriarParticipante(clube) };
+
+        // Act
+        var pool = DraftPool.Criar(participantes, new List<Jogador> { jogador });
+
+        // Assert
+        Assert.Empty(pool.Jogadores);
+        Assert.Equal(0, pool.Jogadores.Count);
+
+        // ObterPorPosicao para qualquer posicao deve retornar vazio
+        foreach (Posicao pos in Enum.GetValues<Posicao>())
+        {
+            Assert.Empty(pool.ObterPorPosicao(pos));
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // Edge case: 20 clubes, 400 jogadores no pool
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void CriarPool_Com20Clubes_400Jogadores_TotalNoPool()
+    {
+        // Arrange: 20 clubes, cada um com 20 jogadores
+        var clubes = new List<Clube>();
+        var jogadores = new List<Jogador>();
+        int idx = 0;
+
+        for (int c = 0; c < 20; c++)
+        {
+            var clube = CriarClube($"c{c:D3}", $"Clube {c}");
+            clubes.Add(clube);
+
+            for (int j = 0; j < 20; j++)
+            {
+                var pos = (Posicao)(j % Enum.GetValues<Posicao>().Length);
+                jogadores.Add(CriarJogador(
+                    $"j{idx:D5}", $"Jog {idx}", pos, clube.Id));
+                idx++;
+            }
+        }
+
+        var participantes = clubes
+            .Select(c => CriarParticipante(c))
+            .ToList();
+
+        // Act
+        var pool = DraftPool.Criar(participantes, jogadores);
+
+        // Assert
+        // 20 clubes participantes × 20 jogadores cada = 400
+        Assert.Equal(400, pool.Jogadores.Count);
+
+        // O pool agrupa por posicao — cada posicao deve ter ~40 jogadores
+        // (400/10 posicoes = 40 cada, assumindo distribuicao uniforme)
+        var porPosicao = pool.AgruparPorPosicao();
+        int totalPosicoes = Enum.GetValues<Posicao>().Length;
+        Assert.Equal(totalPosicoes, porPosicao.Count);
+
+        foreach (var kvp in porPosicao)
+        {
+            Assert.True(kvp.Value.Count >= 20,
+                $"Posicao {kvp.Key} tem apenas {kvp.Value.Count} jogadores. Esperado >= 20.");
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // Edge case: ObterPorPosicao com posicao sem jogadores
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void ObterPorPosicao_PosicaoSemJogadores_RetornaListaVazia()
+    {
+        // Arrange: pool com apenas Goleiros e Zagueiros
+        var clube = CriarClube("cPosVazia", "Pos Vazia");
+        var jogadores = new List<Jogador>
+        {
+            CriarJogador("jG1", "Gol 1", Posicao.Goleiro, clube.Id),
+            CriarJogador("jG2", "Gol 2", Posicao.Goleiro, clube.Id),
+            CriarJogador("jZ1", "Zag 1", Posicao.Zagueiro, clube.Id),
+        };
+
+        var participantes = new List<ClubeParticipante> { CriarParticipante(clube) };
+        var pool = DraftPool.Criar(participantes, jogadores);
+
+        // Act & Assert — posicoes que existem
+        Assert.NotEmpty(pool.ObterPorPosicao(Posicao.Goleiro));
+        Assert.NotEmpty(pool.ObterPorPosicao(Posicao.Zagueiro));
+
+        // Posicoes que NAO existem no pool
+        Assert.Empty(pool.ObterPorPosicao(Posicao.LateralDireito));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.LateralEsquerdo));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.VolanteDefensivo));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.Meia));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.MeiaAtacante));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.PontaDireita));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.PontaEsquerda));
+        Assert.Empty(pool.ObterPorPosicao(Posicao.CentroAvante));
+    }
 }

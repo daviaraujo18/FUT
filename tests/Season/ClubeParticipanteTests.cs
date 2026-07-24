@@ -38,6 +38,14 @@ public class ClubeParticipanteTests
         );
     }
 
+    private static List<Jogador> Criar20Jogadores()
+    {
+        var jogadores = new List<Jogador>(20);
+        for (int i = 0; i < 20; i++)
+            jogadores.Add(CriarJogador($"Jogador {i}", Posicao.Goleiro));
+        return jogadores;
+    }
+
     [Fact]
     public void CriarClubeParticipante_ReferenciaClubeCorreto()
     {
@@ -68,18 +76,14 @@ public class ClubeParticipanteTests
         var formacao = new Formacao("4-3-3");
         var participante = new ClubeParticipante(clube, formacao);
 
-        var jogadores = new List<Jogador>
-        {
-            CriarJogador("Jogador 1", Posicao.Goleiro),
-            CriarJogador("Jogador 2", Posicao.Zagueiro),
-        };
+        var jogadores = Criar20Jogadores();
 
         var result = participante.PreencherElenco(jogadores);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(2, participante.Elenco.Count);
+        Assert.Equal(20, participante.Elenco.Count);
+        Assert.Contains(participante.Elenco, j => j.Nome == "Jogador 0");
         Assert.Contains(participante.Elenco, j => j.Nome == "Jogador 1");
-        Assert.Contains(participante.Elenco, j => j.Nome == "Jogador 2");
     }
 
     [Fact]
@@ -89,22 +93,16 @@ public class ClubeParticipanteTests
         var formacao = new Formacao("4-3-3");
         var participante = new ClubeParticipante(clube, formacao);
 
-        var jogadores1 = new List<Jogador>
-        {
-            CriarJogador("Jogador 1", Posicao.Goleiro),
-        };
+        var jogadores1 = Criar20Jogadores();
 
-        var jogadores2 = new List<Jogador>
-        {
-            CriarJogador("Jogador 2", Posicao.Zagueiro),
-        };
+        var jogadores2 = Criar20Jogadores();
 
         participante.PreencherElenco(jogadores1);
         var result = participante.PreencherElenco(jogadores2);
 
         Assert.True(result.IsFailure);
         Assert.Equal("ELENCO_ALREADY_FILLED", result.Error.Code);
-        Assert.Single(participante.Elenco); // mantém os originais
+        Assert.Equal(20, participante.Elenco.Count); // mantém os originais
     }
 
     [Fact]
@@ -167,14 +165,93 @@ public class ClubeParticipanteTests
         var formacao = new Formacao("4-3-3");
         var participante = new ClubeParticipante(clube, formacao);
 
-        var jogadores = new List<Jogador>
-        {
-            CriarJogador("Jogador 1", Posicao.Goleiro),
-        };
+        var jogadores = Criar20Jogadores();
 
         var result = participante.PreencherElenco(jogadores);
 
         Assert.True(result.IsSuccess);
         Assert.Same(participante, result.Value);
+    }
+
+    [Fact]
+    public void PreencherElenco_ComMenosDe20Jogadores_RetornaFailure()
+    {
+        var clube = CriarClube();
+        var formacao = new Formacao("4-4-2");
+        var participante = new ClubeParticipante(clube, formacao);
+
+        var jogadores = new List<Jogador>
+            { CriarJogador("Unico", Posicao.Goleiro) };
+
+        var result = participante.PreencherElenco(jogadores);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("INVALID_ELENCO_SIZE", result.Error.Code);
+    }
+
+    [Fact]
+    public void PreencherElenco_ComJogadoresDuplicados_RetornaFailure()
+    {
+        var clube = CriarClube();
+        var formacao = new Formacao("4-4-2");
+        var participante = new ClubeParticipante(clube, formacao);
+
+        var jogador = CriarJogador("Duplicado", Posicao.Goleiro);
+        var jogadores = new List<Jogador>(20);
+        for (int i = 0; i < 20; i++)
+            jogadores.Add(jogador);
+
+        var result = participante.PreencherElenco(jogadores);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("ELENCO_DUPLICATE_JOGADOR", result.Error.Code);
+    }
+
+    [Fact]
+    public void AlterarEscalacao_EntrePartidas_Possivel()
+    {
+        var clube = CriarClube();
+        var formacao = new Formacao("4-4-2");
+        var participante = new ClubeParticipante(clube, formacao);
+
+        var slots = FormacaoHelper.ObterSlots("4-4-2").Value;
+        var elenco = slots.Select((s, i) => new Jogador(
+            JogadorId.From($"j{i:D2}"), $"Jog {i}", 25, "Brasil", s.Posicao,
+            new List<Posicao>(),
+            new AtributosTecnicos(50, 50, 50, 50, 50, 50),
+            new AtributosFisicos(50, 50, 50, 50),
+            new AtributosMentais(50, 50, 50, 50),
+            ClubeId.From("cTest"))).ToList();
+        participante.PreencherElenco(elenco);
+
+        var ids = elenco.Select(j => j.Id).ToArray();
+        var escalacao1 = Escalacao.Criar(
+            ids.Take(11).ToArray(), ids.Skip(11).Take(9).ToArray(), ids[0]).Value;
+        participante.Escalacao = escalacao1;
+
+        Assert.NotNull(participante.Escalacao);
+        Assert.Equal(ids[0], participante.Escalacao.Value.Capitao);
+
+        var escalacao2 = Escalacao.Criar(
+            ids.Take(11).ToArray(), ids.Skip(11).Take(9).ToArray(), ids[1]).Value;
+        participante.Escalacao = escalacao2;
+
+        Assert.Equal(ids[1], participante.Escalacao.Value.Capitao);
+    }
+
+    [Fact]
+    public void AlterarTeamIdentity_EntrePartidas_Possivel()
+    {
+        var clube = CriarClube();
+        var formacao = new Formacao("4-4-2");
+        var participante = new ClubeParticipante(clube, formacao);
+
+        Assert.Null(participante.TeamIdentity);
+
+        participante.TeamIdentity = TeamIdentity.Criar(VisaoTatica.Ofensiva, pressao: 80);
+        Assert.Equal(VisaoTatica.Ofensiva, participante.TeamIdentity.Value.VisaoTatica);
+
+        participante.TeamIdentity = TeamIdentity.Criar(VisaoTatica.Defensiva, pressao: 30);
+        Assert.Equal(VisaoTatica.Defensiva, participante.TeamIdentity.Value.VisaoTatica);
     }
 }

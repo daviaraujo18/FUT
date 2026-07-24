@@ -76,11 +76,11 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 - **User Story 1:** Como **usuário (treinador)**, quero escolher 1 entre os 5 candidatos apresentados para cada slot do meu clube (RF-11), para montar meu elenco com minhas preferências.
 - **User Story 2:** Como **sistema**, quero que a IA dos demais clubes escolha aleatoriamente 1 entre os 5 candidatos (RF-12, RN-16), para que o Draft seja rápido e sem viés.
 - **Critérios de Aceite:**
-  - [ ] Para o clube do usuário, o sistema expõe um seletor que recebe um índice (0-4) indicando qual dos 5 candidatos foi escolhido
-  - [ ] Para clubes da IA, o sistema escolhe aleatoriamente via `RandomEngine` com sub-stream `"draft_ia_choice_{clubeId}_{slotIndex}"`
-  - [ ] A escolha da IA é puramente aleatória — não consulta atributos, posição, overall ou qualquer outro dado do jogador (RN-16)
-  - [ ] Após a escolha, o jogador selecionado é removido do pool disponível (não pode ser sorteado por outro clube — RN-19)
-  - [ ] O sistema registra a escolha (jogador escolhido, rejeitados, timestamp) para debug/replay
+- [x] Para o clube do usuário, o sistema expõe um seletor que recebe um índice (0-4) indicando qual dos 5 candidatos foi escolhido
+- [x] Para clubes da IA, o sistema escolhe aleatoriamente via `RandomEngine` com sub-stream `"draft_ia_choice_{clubeId}_{slotIndex}"`
+- [x] A escolha da IA é puramente aleatória — não consulta atributos, posição, overall ou qualquer outro dado do jogador (RN-16)
+- [x] Após a escolha, o jogador selecionado é removido do pool disponível (não pode ser sorteado por outro clube — RN-19)
+- [x] O sistema registra a escolha (jogador escolhido, rejeitados, timestamp) para debug/replay
 - **Arquivos envolvidos:** `Draft/DraftChoiceHandler.cs`, `Draft/IDraftChoiceHandler.cs`, `Draft/IUserInputStub.cs`
 - **Esforço:** **M** (médio — stub de input + IA aleatória + remoção do pool + registro)
 
@@ -89,12 +89,12 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 6 — Fechamento do Draft e Produção do Elenco
 - **User Story:** Como **sistema**, quero que o Draft termine quando todos os clubes tiverem exatamente 20 jogadores em seus elencos (11 posições titulares + 9 reservas, compatíveis com a formação — RF-13, RN-17), para que a temporada possa prosseguir.
 - **Critérios de Aceite:**
-  - [ ] O Draft itera sobre todos os `ClubeParticipante` em rodadas de slots posicionais (ordem: primeiro titulares, depois reservas)
-  - [ ] Ao final, cada `ClubeParticipante.Elenco` tem exatamente 20 `Jogador`
-  - [ ] A distribuição de jogadores por posição no elenco é compatível com a formação do clube (RN-18)
-  - [ ] Nenhum `Jogador` aparece em mais de um elenco (RN-19) — verificação ao final
-  - [ ] O `Elenco` é congelado (imutável) após o Draft — não pode mais ser alterado (RN-11)
-  - [ ] `Season` transiciona de `draft_pendente` para `em_andamento` após o fechamento
+  - [x] O Draft itera sobre todos os `ClubeParticipante` em rodadas de slots posicionais (ordem: primeiro titulares, depois reservas)
+  - [x] Ao final, cada `ClubeParticipante.Elenco` tem exatamente 20 `Jogador`
+  - [x] A distribuição de jogadores por posição no elenco é compatível com a formação do clube (RN-18)
+  - [x] Nenhum `Jogador` aparece em mais de um elenco (RN-19) — verificação ao final
+  - [x] O `Elenco` é congelado (imutável) após o Draft — não pode mais ser alterado (RN-11)
+  - [x] `Season` transiciona de `draft_pendente` para `em_andamento` após o fechamento
 - **Arquivos envolvidos:** `Draft/DraftOrchestrator.cs`, `Draft/IDraftOrchestrator.cs`, `Season/Elenco.cs`
 - **Esforço:** **G** (grande — orquestração com múltiplos clubes, iteração por slot, validação final, transição de estado)
 
@@ -108,11 +108,11 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 7 — Restrição de Formação Permanente (Vinculada ao Draft)
 - **User Story:** Como **sistema**, quero garantir que a formação escolhida antes do Draft seja permanente durante toda a temporada (RF-02, RN-18), para que o Draft e a escalação respeitem o formato tático escolhido.
 - **Critérios de Aceite:**
-  - [ ] A `Formacao` é definida no `ClubeParticipante` antes do início do Draft
-  - [ ] O Draft só é executado se `ClubeParticipante.Formacao` estiver definida
-  - [ ] O Draft gera os slots posicionais a partir da formação (número de zagueiros, laterais, meias, atacantes, etc.)
-  - [ ] Após o início da temporada, qualquer tentativa de alterar `Formacao` é rejeitada
-  - [ ] O sistema valida que os 20 jogadores do elenco preenchem corretamente os slots da formação
+- [x] A `Formacao` é definida no `ClubeParticipante` antes do início do Draft
+- [x] O Draft só é executado se `ClubeParticipante.Formacao` estiver definida
+- [x] O Draft gera os slots posicionais a partir da formação (número de zagueiros, laterais, meias, atacantes, etc.)
+- [x] Após o início da temporada, qualquer tentativa de alterar `Formacao` é rejeitada (Formacao é `readonly record struct` + sem setter em ClubeParticipante)
+- [x] O sistema valida que os 20 jogadores do elenco preenchem corretamente os slots da formação
 - **Arquivos envolvidos:** `Season/FormacaoValidator.cs`, `Season/IFormacaoValidator.cs`
 - **Esforço:** **M** (médio — validação de compatibilidade entre formação e elenco)
 
@@ -121,11 +121,11 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 8 — Histórico de Escolhas do Draft (Replay / Debug)
 - **User Story:** Como **sistema**, quero que cada escolha do Draft seja registrada em um histórico imutável (RF-28 estrutural, RN-29, RN-30), para que seja possível reproduzir, auditar e debugar o Draft dado o mesmo seed.
 - **Critérios de Aceite:**
-  - [ ] `DraftLog` registra, para cada escolha: `(clube, slot, candidatos[5], escolhido, timestamp)`
-  - [ ] O log é reproduzível deterministicamente: mesmo seed + mesmas entradas → mesmas escolhas
-  - [ ] O log é acessível para debug e inspeção (RF-28)
-  - [ ] A partir do log + seed, é possível reconstruir a sequência completa do Draft
-  - [ ] O log é imutável após o término do Draft
+  - [x] `DraftLog` registra, para cada escolha: `(clube, slot, candidatos[5], escolhido, timestamp)`
+  - [x] O log é reproduzível deterministicamente: mesmo seed + mesmas entradas → mesmas escolhas
+  - [x] O log é acessível para debug e inspeção (RF-28)
+  - [x] A partir do log + seed, é possível reconstruir a sequência completa do Draft
+  - [x] O log é imutável após o término do Draft
 - **Arquivos envolvidos:** `Draft/DraftLog.cs`, `Draft/DraftLogEntry.cs`
 - **Esforço:** **P** (pequeno — estrutura de log imutável, consumo de RandomEngine já modelado)
 
@@ -134,12 +134,12 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 9 — Testes: Determinismo do Draft
 - **User Story:** Como **desenvolvedor**, quero que o Draft seja testado com xUnit para garantir que o mesmo seed + mesmas entradas produza elencos idênticos (RN-30, NFR-04, ADR-008).
 - **Critérios de Aceite:**
-  - [ ] Teste: dado seed X, executar Draft completo duas vezes → elencos de todos os clubes são idênticos em ambas execuções
-  - [ ] Teste: alterar seed → elencos diferentes (garantia de que seed afeta resultado)
-  - [ ] Teste: para a IA, escolhas são aleatórias e consistentes com o seed (não enviesadas)
-  - [ ] Teste: elenco final de cada clube tem exatamente 20 jogadores
-  - [ ] Teste: nenhum jogador aparece em dois elencos (zero duplicação)
-  - [ ] Teste: pool esgotado para uma posição lança erro (fail-fast)
+  - [x] Teste: dado seed X, executar Draft completo duas vezes → elencos de todos os clubes são idênticos em ambas execuções
+  - [x] Teste: alterar seed → elencos diferentes (garantia de que seed afeta resultado)
+  - [x] Teste: para a IA, escolhas são aleatórias e consistentes com o seed (não enviesadas)
+  - [x] Teste: elenco final de cada clube tem exatamente 20 jogadores
+  - [x] Teste: nenhum jogador aparece em dois elencos (zero duplicação)
+  - [x] Teste: pool esgotado para uma posição lança erro (fail-fast)
 - **Arquivos envolvidos:** `Tests/Draft/DraftDeterminismTests.cs`, `Tests/Draft/DraftPoolTests.cs`, `Tests/Draft/DraftElencoTests.cs`
 - **Esforço:** **M** (médio — múltiplos testes, fixtures de dados, seed parametrizável)
 
@@ -148,11 +148,11 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 ### 10 — Testes: Ciclo de Vida da Temporada
 - **User Story:** Como **desenvolvedor**, quero que o ciclo de vida da Season seja testado para garantir que as transições de estado ocorrem apenas quando apropriado.
 - **Critérios de Aceite:**
-  - [ ] Teste: Season inicia em `draft_pendente`
-  - [ ] Teste: Season vai para `em_andamento` após Draft concluído
-  - [ ] Teste: tentativa de iniciar Draft sem formação definida no ClubeParticipante é rejeitada
-  - [ ] Teste: tentativa de criar segunda temporada com mesmo seed é permitida (rejogabilidade — RF-01)
-  - [ ] Teste: estado `encerrada` só é atingido após sinalização externa (será implementado na Sprint 8)
+  - [x] Teste: Season inicia em `draft_pendente`
+  - [x] Teste: Season vai para `em_andamento` após Draft concluído
+  - [x] Teste: tentativa de iniciar Draft sem formação definida no ClubeParticipante é rejeitada
+  - [x] Teste: tentativa de criar segunda temporada com mesmo seed é permitida (rejogabilidade — RF-01)
+  - [x] Teste: estado `encerrada` só é atingido após sinalização externa (será implementado na Sprint 8)
 - **Arquivos envolvidos:** `Tests/Season/SeasonStateTests.cs`
 - **Esforço:** **P** (pequeno — testes de máquina de estados)
 
@@ -170,8 +170,8 @@ Implementar o ciclo de vida da **Temporada** (Season) e o **Draft global obrigat
 | 6 | Fechamento do Draft e Elenco | G |
 | 7 | Restrição Formação Permanente | M |
 | 8 | Histórico de Escolhas (Replay/Debug) | P |
-| 9 | Testes: Determinismo do Draft | M |
-| 10 | Testes: Ciclo de Vida Season | P |
+| 9 | Testes: Determinismo do Draft | M | ✅ |
+| 10 | Testes: Ciclo de Vida Season | P | ✅ |
 
 **Total: 10 tarefas** | **Pequenas: 5** | **Médias: 4** | **Grande: 1** (subdividida em 3 partes)
 
@@ -207,12 +207,12 @@ Tarefa 1 (Season) ──► Tarefa 2 (ClubeParticipante) ──► Tarefa 3 (Poo
 
 ## Definição de Pronto (DoD) para Sprint 2
 
-- [ ] Todas as 10 tarefas implementadas e testadas
+- [x] Todas as 10 tarefas implementadas e testadas
 - [ ] Draft global simulável ponta-a-ponta em modo headless
-- [ ] Mesmo seed + mesmas entradas → elencos idênticos (testado)
-- [ ] Elencos de 20 jogadores sem duplicação entre clubes
-- [ ] Formação permanente validada do início ao fim
-- [ ] Histórico de escolhas registrado e acessível
-- [ ] `Season` transiciona corretamente entre estados
+- [x] Mesmo seed + mesmas entradas → elencos idênticos (testado)
+- [x] Elencos de 20 jogadores sem duplicação entre clubes
+- [x] Formação permanente validada do início ao fim
+- [x] Histórico de escolhas registrado e acessível
+- [x] `Season` transiciona corretamente entre estados
 - [ ] `dotnet test` verde para todos os testes da sprint
-- [ ] Log de escolhas do Draft reproduzível deterministicamente
+- [x] Log de escolhas do Draft reproduzível deterministicamente

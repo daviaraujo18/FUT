@@ -1,6 +1,6 @@
 # _context.md — Analysis
 
-> Gerado em: 2026-07-21 | Fontes: full_domain_model.md | Palavras: ~650
+> Gerado em: 2026-07-23 | Fontes: full_domain_model.md | Palavras: ~560
 > Atualizar quando: nova entidade de domínio, mudança em cadeia de composição, novo bloco do domínio
 
 ## O que esta pasta contém
@@ -34,54 +34,28 @@ Modelo de domínio conceitual completo do Fut Simulator. Independente de stack. 
 
 **Bloco 4 — Simulação** (Match Engine, algumas transientes):
 - `Partida` (mandante, visitante, competição, rodada/fase, data lógica, estado: agendada/em_andamento/encerrada, placar, log de EventoDePartida).
-- `MatchState` (estado completo em execução — **transiente, não persistido**): BallState (posição, velocidade, altura, posse), PlayerStates (22 jogadores: posição, velocidade, orientação, fadiga, ação, disponibilidade), Score, Clock (tempo lógico, período, acréscimos), Possession, Events buffer.
-- `EventoDePartida` (unidade atômica: tipo passe/condução/drible/chute/gol/falta/cartão/escanteio/lateral/tiro de meta/impedimento/substituição/penalti/apito, timestamp, jogadores, coordenadas, dados específicos — **fonte única de estatísticas**).
+- `MatchState` (estado completo em execução — **transiente, não persistido**): BallState, PlayerStates, Score, Clock, Possession, Events buffer.
+- `EventoDePartida` (unidade atômica: tipo passe/condução/drible/chute/gol/falta/cartão/escanteio/lateral/tiro de meta/impedimento/substituição/penalti/apito, timestamp, jogadores, coordenadas — **fonte única de estatísticas**).
 
-**Bloco 5 — Resultado** (derivadas do log de eventos, apresentadas ao user):
-- `Classificação` (posição, pontos, jogos, vitórias, empates, derrotas, gols pró/contra, saldo — por fase).
-- `EstatísticaJogador` (jogos, minutos, gols, assistências, passes, chutes, defesas, desarmes, cartões — por temporada/competição; derivada exclusivamente de log).
-- `EstatísticaClube` (aproveitamento, gols, sequências, disciplina).
-- `SeasonRecords` (marcos: maior goleada, sequência vitórias, melhor ataque, melhor defesa, artilheiro, garçom, mais cartões).
+**Bloco 5 — Resultado** (derivadas do log de eventos):
+- `Classificação`, `EstatísticaJogador`, `EstatísticaClube`, `SeasonRecords`.
 
 ### Cadeia de Composição (Regra Estrutural)
 
 ```
-Clube (permanente, mundo)
-   ├─► ClubeParticipante (na Temporada)
-         ├─► Elenco (20 jogadores fixos, Draft)
-         ├─► Formação (permanente na temporada)
-         ├─► Escalação (11+9, alterável entre partidas)
-         └─► TeamIdentity (entrada Utility AI)
-                  │
-                  ▼
-              Match Engine → MatchState → Log de Eventos
-
-Jogador (mundo) —[Draft]—► exatamente um Elenco por Temporada
+Clube → ClubeParticipante → Elenco → Escalação → TeamIdentity → Match Engine → Log
 ```
 
-**Invariantes**:
-- Todo Elenco tem exatamente 20 Jogadores.
-- Todo Jogador pertence a no máximo 1 Elenco por Temporada.
-- Toda Escalação tem 11 titulares respeitando Formação.
-- Toda Partida tem 22 Jogadores em campo no apito inicial.
-- Toda Classificação reconstruível das Partidas encerradas.
-- Toda EstatísticaJogador reconstruível do log de EventoDePartida.
+**Invariantes**: Elenco = 20 jogadores; Jogador em ≤1 Elenco; Escalação respeita Formação; Partida tem 22 jogadores; Classificação e Estatísticas reconstruíveis do log.
 
 ### Ciclo de Vida da Temporada
 
-1. **Criar Temporada** — seed RandomEngine, estado = draft_pendente.
-2. **User escolhe Clube + Formação** — formação trava.
-3. **Draft global simultâneo** — para cada clube, para cada slot posicional: sorteia 5 → escolhe 1 (user ou IA aleatória). Produz 20 Elencos exatos.
-4. **User define Escalação + TeamIdentity iniciais** — IA define para demais clubes.
-5. **Sistema gera calendário** — Brasileirão 38 rodadas + Copa do Brasil + Libertadores (grupos + mata-mata). Estado = em_andamento.
-6. **Loop de rodadas** — antes: user ajusta Escalação/TeamIdentity. Simula todas partidas (mesma engine). Log → Estatísticas, Classificação. Save entre partidas permitido.
-7. **Fim de temporada** — campeões definidos, SeasonRecords calculados. Estado = encerrada.
-8. **Nova temporada** — volta ao passo 1 com nova seed.
+1. Criar Temporada (seed, draft_pendente) → 2. Escolher Clube + Formação → 3. Draft global → 4. Escalação + TeamIdentity → 5. Calendário → 6. Loop de rodadas → 7. Fim → 8. Nova temporada.
 
 ### Entidades Transientes (Não Persistidas)
 
-- `MatchState`, `BallState`, `PlayerStates` — existem só em memória durante execução. Save/load respeita fronteira entre partidas.
-- Log de `EventoDePartida` **é** persistido — registro histórico da narrativa.
+- `MatchState`, `BallState`, `PlayerStates` — só em memória. Save/load entre partidas.
+- Log de `EventoDePartida` **é** persistido.
 
 ## Estado atual
 
@@ -90,7 +64,8 @@ Jogador (mundo) —[Draft]—► exatamente um Elenco por Temporada
 - Ciclo de vida completo da temporada mapeado.
 - Invariantes verificáveis estabelecidas.
 - Transientes vs. persistidos claramente definidos.
-- Nomes de entidades e relações finalizados.
+- Nomes de entidades e relações finalizados, sem alterações desde a criação.
+- ✅ Sprint 2 implementou e validou as entidades do Bloco 2 (Temporada/Draft): Season, ClubeParticipante, Elenco, Formação, DraftPool, DraftSorter, DraftLog — todas fiéis ao modelo de domínio.
 
 ## Referências para aprofundamento
 
