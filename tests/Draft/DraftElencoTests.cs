@@ -60,7 +60,7 @@ public class DraftElencoTests
 
     private static ClubeParticipante CriarParticipante(Clube clube, string formacao = "4-4-2")
     {
-        return new ClubeParticipante(clube, new Formacao(formacao));
+        return new ClubeParticipante(clube, Formacao.Criar(formacao).Value);
     }
 
     /// <summary>
@@ -200,7 +200,7 @@ public class DraftElencoTests
     {
         // Arrange
         var formacao = "4-4-2";
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao(formacao));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar(formacao).Value);
         Assert.True(slotsResult.IsSuccess);
         var slotsEsperados = slotsResult.Value;
         var (_, participantes, pool) = CriarCenarioDraft(3, formacao);
@@ -237,7 +237,7 @@ public class DraftElencoTests
     {
         // Arrange
         var formacao = "4-3-3";
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao(formacao));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar(formacao).Value);
         Assert.True(slotsResult.IsSuccess);
         var slotsEsperados = slotsResult.Value;
         var (_, participantes, pool) = CriarCenarioDraft(3, formacao);
@@ -273,7 +273,7 @@ public class DraftElencoTests
     {
         // Arrange
         var formacao = "3-5-2";
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao(formacao));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar(formacao).Value);
         Assert.True(slotsResult.IsSuccess);
         var slotsEsperados = slotsResult.Value;
         var (_, participantes, pool) = CriarCenarioDraft(3, formacao);
@@ -309,7 +309,7 @@ public class DraftElencoTests
     {
         // Cria jogadores onde alguns preenchem slots via posicao secundaria
         // e verifica que o FormacaoValidator aceita.
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var slotsResult = FormacaoHelper.ObterSlots(formacao);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;

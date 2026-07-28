@@ -42,7 +42,7 @@ public class DraftChoiceHandlerTests
 
     private static ClubeParticipante CriarParticipante(Clube clube)
     {
-        return new ClubeParticipante(clube, new Formacao("4-4-2"));
+        return new ClubeParticipante(clube, Formacao.Criar("4-4-2").Value);
     }
 
     /// <summary>

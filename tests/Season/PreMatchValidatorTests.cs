@@ -34,7 +34,7 @@ public class PreMatchValidatorTests
     private static ClubeParticipante CriarParticipanteCompleto(string clubeId, string nome, string formacaoNome)
     {
         var clube = CriarClube(clubeId, nome);
-        var formacao = new Formacao(formacaoNome);
+        var formacao = Formacao.Criar(formacaoNome).Value;
         var p = new ClubeParticipante(clube, formacao);
         var elenco = CriarElenco(formacaoNome);
         p.PreencherElenco(elenco);
@@ -139,25 +139,30 @@ public class PreMatchValidatorTests
     }
 
     [Fact]
-    public void ValidarPrePartida_CapitaoForaDosTitulares_RetornaFailure()
+    public void ValidarPrePartida_EscalacaoComPosicaoIncompativel_RetornaFailure()
     {
-        var mandante = CriarParticipanteCompleto("cA", "Mandante", "4-4-2");
         var visitante = CriarParticipanteCompleto("cB", "Visitante", "4-3-3");
 
-        var ids = mandante.Elenco.Select(j => j.Id).ToArray();
-        var escalacaoInvalida = Escalacao.Criar(
+        // Cria mandante com jogador fora de posicao no slot 0 (goleiro -> centroavante)
+        var clube = CriarClube("cA", "Mandante");
+        var formacao = Formacao.Criar("4-4-2").Value;
+        var mandante = new ClubeParticipante(clube, formacao);
+        var slots = FormacaoHelper.ObterSlots(formacao).Value;
+        var elenco = slots.Select((s, i) => CriarJogador($"j{i:D2}", s.Posicao)).ToList();
+        elenco[0] = CriarJogador("fora_pos", Posicao.CentroAvante);
+        mandante.PreencherElenco(elenco);
+        var ids = elenco.Select(j => j.Id).ToArray();
+        mandante.Escalacao = Escalacao.Criar(
             ids.Take(11).ToArray(),
             ids.Skip(11).Take(9).ToArray(),
-            ids[11] // capitao e reserva
-        ).Value;
-        mandante.Escalacao = escalacaoInvalida;
+            ids[0]).Value;
+        mandante.TeamIdentity = TeamIdentity.Default;
 
         var validator = CriarValidator();
         var result = validator.ValidarPrePartida(mandante, visitante);
 
         Assert.True(result.IsFailure);
         Assert.Contains("mandante", result.Error.Message);
-        Assert.Contains("capitão", result.Error.Message);
     }
 
     [Fact]

@@ -60,12 +60,23 @@ public class EscalacaoValidatorTests
         var elenco = CriarElenco442();
         var (tits, ress) = ExtrairIds(elenco);
         var escalacao = Escalacao.Criar(tits, ress, tits[0]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
 
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void ValidarEscalacao_DefaultEscalacao_RetornaFailure()
+    {
+        var elenco = CriarElenco442();
+        var formacao = Formacao.Criar("4-4-2").Value;
+        var validator = new EscalacaoValidator();
+        var result = validator.ValidarEscalacao(default, formacao, elenco);
+        Assert.True(result.IsFailure);
+        Assert.Equal("ESCALACAO_TITULARES_INVALIDA", result.Error.Code);
     }
 
     [Fact]
@@ -75,7 +86,7 @@ public class EscalacaoValidatorTests
         var (tits, ress) = ExtrairIds(elenco);
         tits[3] = JogadorId.From("fora_do_elenco");
         var escalacao = Escalacao.Criar(tits, ress, tits[0]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
@@ -91,7 +102,7 @@ public class EscalacaoValidatorTests
         var (tits, ress) = ExtrairIds(elenco);
         ress[4] = JogadorId.From("fora_reserva");
         var escalacao = Escalacao.Criar(tits, ress, tits[0]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
@@ -112,7 +123,7 @@ public class EscalacaoValidatorTests
         tits[0] = atacante.Id;
 
         var escalacao = Escalacao.Criar(tits, ress, tits[1]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
@@ -133,7 +144,7 @@ public class EscalacaoValidatorTests
         ress[0] = atacante.Id;
 
         var escalacao = Escalacao.Criar(tits, ress, tits[0]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
@@ -143,18 +154,14 @@ public class EscalacaoValidatorTests
     }
 
     [Fact]
-    public void ValidarEscalacao_CapitaoForaDosTitulares_RetornaFailure()
+    public void Criar_CapitaoForaDosTitulares_RetornaFailure()
     {
         var elenco = CriarElenco442();
         var (tits, ress) = ExtrairIds(elenco);
-        var escalacao = Escalacao.Criar(tits, ress, ress[0]).Value;
-        var formacao = new Formacao("4-4-2");
-
-        var validator = new EscalacaoValidator();
-        var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
+        var result = Escalacao.Criar(tits, ress, ress[0]);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("CAPITAO_FORA_DOS_TITULARES", result.Error.Code);
+        Assert.Equal("CAPITAO_NAO_TITULAR", result.Error.Code);
     }
 
     [Fact]
@@ -169,7 +176,7 @@ public class EscalacaoValidatorTests
         tits[1] = zagComLD.Id;
 
         var escalacao = Escalacao.Criar(tits, ress, tits[0]).Value;
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var validator = new EscalacaoValidator();
         var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
@@ -178,53 +185,41 @@ public class EscalacaoValidatorTests
     }
 
     [Fact]
-    public void ValidarEscalacao_CobradorPenaltiFora_RetornaFailure()
+    public void Criar_CobradorPenaltiFora_RetornaFailure()
     {
         var elenco = CriarElenco442();
         var (tits, ress) = ExtrairIds(elenco);
         var fora = JogadorId.From("fora_penalti");
-        var escalacao = Escalacao.Criar(tits, ress, tits[0],
-            cobradorPenalti: fora).Value;
-        var formacao = new Formacao("4-4-2");
-
-        var validator = new EscalacaoValidator();
-        var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
+        var result = Escalacao.Criar(tits, ress, tits[0],
+            cobradorPenalti: fora);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("COBRADOR_PENALTI_FORA", result.Error.Code);
+        Assert.Equal("COBRADOR_PENALTI_FORA_ESCALACAO", result.Error.Code);
     }
 
     [Fact]
-    public void ValidarEscalacao_CobradorFaltasFora_RetornaFailure()
+    public void Criar_CobradorFaltasFora_RetornaFailure()
     {
         var elenco = CriarElenco442();
         var (tits, ress) = ExtrairIds(elenco);
         var fora = JogadorId.From("fora_faltas");
-        var escalacao = Escalacao.Criar(tits, ress, tits[0],
-            cobradorFaltas: fora).Value;
-        var formacao = new Formacao("4-4-2");
-
-        var validator = new EscalacaoValidator();
-        var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
+        var result = Escalacao.Criar(tits, ress, tits[0],
+            cobradorFaltas: fora);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("COBRADOR_FALTAS_FORA", result.Error.Code);
+        Assert.Equal("COBRADOR_FALTAS_FORA_ESCALACAO", result.Error.Code);
     }
 
     [Fact]
-    public void ValidarEscalacao_CobradorEscanteiosFora_RetornaFailure()
+    public void Criar_CobradorEscanteiosFora_RetornaFailure()
     {
         var elenco = CriarElenco442();
         var (tits, ress) = ExtrairIds(elenco);
         var fora = JogadorId.From("fora_escanteios");
-        var escalacao = Escalacao.Criar(tits, ress, tits[0],
-            cobradorEscanteios: fora).Value;
-        var formacao = new Formacao("4-4-2");
-
-        var validator = new EscalacaoValidator();
-        var result = validator.ValidarEscalacao(escalacao, formacao, elenco);
+        var result = Escalacao.Criar(tits, ress, tits[0],
+            cobradorEscanteios: fora);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("COBRADOR_ESCANTEIOS_FORA", result.Error.Code);
+        Assert.Equal("COBRADOR_ESCANTEIOS_FORA_ESCALACAO", result.Error.Code);
     }
 }

@@ -42,7 +42,7 @@ public class DraftDeterminismTests
 
     private static ClubeParticipante CriarParticipante(Clube clube, string formacao = "4-4-2")
     {
-        return new ClubeParticipante(clube, new Formacao(formacao));
+        return new ClubeParticipante(clube, Formacao.Criar(formacao).Value);
     }
 
     /// <summary>

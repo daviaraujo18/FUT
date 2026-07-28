@@ -42,7 +42,7 @@ public class DraftSorterTests
 
     private static ClubeParticipante CriarParticipante(Clube clube)
     {
-        return new ClubeParticipante(clube, new Formacao("4-4-2"));
+        return new ClubeParticipante(clube, Formacao.Criar("4-4-2").Value);
     }
 
     private static DraftPool CriarPool(Clube clubeDono, int goleiros, int zagueiros, int laterais, int meias, int atacantes)
@@ -77,7 +77,7 @@ public class DraftSorterTests
 
         var participantes = new List<ClubeParticipante>
         {
-            new ClubeParticipante(clubeDono, new Formacao("4-4-2"))
+            new ClubeParticipante(clubeDono, Formacao.Criar("4-4-2").Value)
         };
 
         return DraftPool.Criar(participantes, jogadores);
@@ -143,7 +143,7 @@ public class DraftSorterTests
         var pool = CriarPool(clube,
             goleiros: 10, zagueiros: 20, laterais: 10, meias: 30, atacantes: 25);
 
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar("4-4-2").Value);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;
 
@@ -192,7 +192,7 @@ public class DraftSorterTests
         var engine = new RandomEngine(999);
 
         // 20 slots (4-4-2 com 11 titulares + 9 reservas)
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar("4-4-2").Value);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;
 
@@ -349,7 +349,7 @@ public class DraftSorterTests
         var pool = CriarPool(clube,
             goleiros: 10, zagueiros: 20, laterais: 10, meias: 30, atacantes: 25);
 
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-4-2"));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar("4-4-2").Value);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;
 

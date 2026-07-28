@@ -1,3 +1,4 @@
+using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.Season;
 using FutSimulator.World;
@@ -37,7 +38,7 @@ public class DraftLogReplayServiceTests
 
     private static ClubeParticipante CriarParticipante(Clube clube)
     {
-        return new ClubeParticipante(clube, new Formacao("4-4-2"));
+        return new ClubeParticipante(clube, Formacao.Criar("4-4-2").Value);
     }
 
     private static DraftLogEntry CriarEntryExemplo()
@@ -63,8 +64,7 @@ public class DraftLogReplayServiceTests
             Posicao.Goleiro,
             candidatos.AsReadOnly(),
             escolhido,
-            rejeitados,
-            default
+            rejeitados
         );
     }
 
@@ -92,8 +92,7 @@ public class DraftLogReplayServiceTests
                 Posicao.Goleiro,
                 candidatos.AsReadOnly(),
                 escolhido,
-                rejeitados,
-                default
+                rejeitados
             ));
         }
 
@@ -137,7 +136,7 @@ public class DraftLogReplayServiceTests
 
         log.AddEntry(new DraftLogEntry(
             participante.Id, 0, Posicao.Goleiro,
-            candidatos.AsReadOnly(), escolhido, rejeitados, default));
+            candidatos.AsReadOnly(), escolhido, rejeitados));
 
         // Precisamos de 20 entradas para passar na contagem (vamos criar slots 1..19 válidos)
         for (int slot = 1; slot < 20; slot++)
@@ -147,7 +146,7 @@ public class DraftLogReplayServiceTests
                 .ToList();
             log.AddEntry(new DraftLogEntry(
                 participante.Id, slot, Posicao.Goleiro,
-                c.AsReadOnly(), c[0], c.Skip(1).ToList().AsReadOnly(), default));
+                c.AsReadOnly(), c[0], c.Skip(1).ToList().AsReadOnly()));
         }
 
         log.Complete();
@@ -185,7 +184,7 @@ public class DraftLogReplayServiceTests
 
             log.AddEntry(new DraftLogEntry(
                 participante.Id, slot, Posicao.Goleiro,
-                candidatos.AsReadOnly(), escolhido, rejeitados, default));
+                candidatos.AsReadOnly(), escolhido, rejeitados));
         }
 
         log.Complete();
@@ -216,7 +215,7 @@ public class DraftLogReplayServiceTests
             log.AddEntry(new DraftLogEntry(
                 participante.Id, slot, Posicao.Goleiro,
                 candidatos.AsReadOnly(), candidatos[0],
-                candidatos.Skip(1).ToList().AsReadOnly(), default));
+                candidatos.Skip(1).ToList().AsReadOnly()));
         }
 
         // Adiciona uma entrada duplicada (slot 0 novamente)
@@ -226,7 +225,7 @@ public class DraftLogReplayServiceTests
         log.AddEntry(new DraftLogEntry(
             participante.Id, 0, Posicao.Goleiro,
             candidatosDup.AsReadOnly(), candidatosDup[0],
-            candidatosDup.Skip(1).ToList().AsReadOnly(), default));
+            candidatosDup.Skip(1).ToList().AsReadOnly()));
 
         log.Complete();
 
@@ -256,7 +255,7 @@ public class DraftLogReplayServiceTests
             log.AddEntry(new DraftLogEntry(
                 participante.Id, slot, Posicao.Goleiro,
                 candidatos.AsReadOnly(), candidatos[0],
-                candidatos.Skip(1).ToList().AsReadOnly(), default));
+                candidatos.Skip(1).ToList().AsReadOnly()));
         }
 
         log.Complete();
