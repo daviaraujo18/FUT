@@ -14,11 +14,11 @@ public static class FormacaoHelper
     {
         return nomeFormacao switch
         {
-            "4-4-2" => QuatroQuatroDois(),
-            "4-3-3" => QuatroTresTres(),
-            "3-5-2" => TresCincoDois(),
-            "4-2-3-1" => QuatroDoisTresUm(),
-            "4-1-4-1" => QuatroUmQuatroUm(),
+            "4-4-2" => Result<IReadOnlyList<SlotPosicional>>.Success(QuatroQuatroDois()),
+            "4-3-3" => Result<IReadOnlyList<SlotPosicional>>.Success(QuatroTresTres()),
+            "3-5-2" => Result<IReadOnlyList<SlotPosicional>>.Success(TresCincoDois()),
+            "4-2-3-1" => Result<IReadOnlyList<SlotPosicional>>.Success(QuatroDoisTresUm()),
+            "4-1-4-1" => Result<IReadOnlyList<SlotPosicional>>.Success(QuatroUmQuatroUm()),
             _ => Error.From("FORMACAO_NAO_RECONHECIDA",
                 $"Formação '{nomeFormacao}' não reconhecida. " +
                 $"Formações suportadas: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 4-1-4-1.")

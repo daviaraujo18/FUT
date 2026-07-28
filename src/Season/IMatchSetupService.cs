@@ -8,7 +8,7 @@ public interface IMatchSetupService
         ClubeParticipante mandante,
         ClubeParticipante visitante,
         int partidaIndex,
-        ulong seasonSeed,
+        IRandomEngine seasonEngine,
         bool mandanteEhIA = false,
         bool visitanteEhIA = false);
 }

@@ -28,7 +28,7 @@ public sealed class ClubeParticipante : IClubeParticipante
                 "ELENCO_ALREADY_FILLED",
                 $"O elenco do clube {Clube.Nome} já foi preenchido.");
 
-        var criarResult = Elenco.Criar(jogadores);
+        var criarResult = Season.Elenco.Criar(jogadores);
         if (criarResult.IsFailure)
             return criarResult.Error;
 
