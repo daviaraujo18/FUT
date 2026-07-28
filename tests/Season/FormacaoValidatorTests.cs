@@ -31,7 +31,7 @@ public class FormacaoValidatorTests
 
     private static IReadOnlyList<Jogador> CriarElencoParaFormacao(string nomeFormacao)
     {
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao(nomeFormacao));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar(nomeFormacao).Value);
         var slots = slotsResult.Value;
         return slots!.Select((s, i) => CriarJogador($"j_{i:D3}", $"Jogador {i}", s.Posicao)).ToList().AsReadOnly();
     }
@@ -46,7 +46,7 @@ public class FormacaoValidatorTests
     public void ValidarFormacao_FormacaoValida_RetornaSuccess()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var result = validator.ValidarFormacao(formacao);
 
@@ -57,7 +57,7 @@ public class FormacaoValidatorTests
     public void ValidarFormacao_FormacaoNomeVazio_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("");
+        var formacao = new Formacao(); // Nome = null
 
         var result = validator.ValidarFormacao(formacao);
 
@@ -69,7 +69,7 @@ public class FormacaoValidatorTests
     public void ValidarFormacao_FormacaoNomeEspacos_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("   ");
+        var formacao = new Formacao(); // Nome = null (equivale a whitespace para o validator)
 
         var result = validator.ValidarFormacao(formacao);
 
@@ -97,7 +97,7 @@ public class FormacaoValidatorTests
     public void ValidarPreDraft_FormacaoValida_RetornaSuccess()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
 
         var result = validator.ValidarPreDraft(formacao);
 
@@ -108,7 +108,7 @@ public class FormacaoValidatorTests
     public void ValidarPreDraft_FormacaoVazia_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("");
+        var formacao = new Formacao(); // Nome = null
 
         var result = validator.ValidarPreDraft(formacao);
 
@@ -124,7 +124,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_Elenco442_RetornaSuccess()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var elenco = CriarElencoParaFormacao("4-4-2");
 
         var result = validator.ValidarElencoCompativel(formacao, elenco);
@@ -136,7 +136,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_Elenco433_RetornaSuccess()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
         var elenco = CriarElencoParaFormacao("4-3-3");
 
         var result = validator.ValidarElencoCompativel(formacao, elenco);
@@ -148,7 +148,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_ElencoNulo_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var result = validator.ValidarElencoCompativel(formacao, null!);
 
@@ -160,7 +160,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_Elenco19Jogadores_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var elenco = CriarElencoParaFormacao("4-4-2").Take(19).ToList().AsReadOnly();
 
         var result = validator.ValidarElencoCompativel(formacao, elenco);
@@ -173,7 +173,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_UmJogadorPosicaoErrada_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var elenco = CriarElencoParaFormacao("4-4-2").ToList();
 
         // Troca o primeiro jogador (Goleiro) por um CentroAvante
@@ -192,7 +192,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_JogadorComPosicaoSecundaria_RetornaSuccess()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var slotsResult = FormacaoHelper.ObterSlots(formacao);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;
@@ -223,7 +223,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_FormacaoInvalida_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("2-7-2"); // not supported
+        var formacao = new Formacao(); // Nome = null — formation not recognized
         var elenco = CriarElencoParaFormacao("4-4-2"); // still 20 jogadores
 
         var result = validator.ValidarElencoCompativel(formacao, elenco);
@@ -240,7 +240,7 @@ public class FormacaoValidatorTests
 
         foreach (var nomeFormacao in formacoes)
         {
-            var formacao = new Formacao(nomeFormacao);
+            var formacao = Formacao.Criar(nomeFormacao).Value;
             var elenco = CriarElencoParaFormacao(nomeFormacao);
 
             var result = validator.ValidarElencoCompativel(formacao, elenco);
@@ -254,7 +254,7 @@ public class FormacaoValidatorTests
     public void ValidarElencoCompativel_JogadorComSecundariaEmSlotDiferente_RetornaFailure()
     {
         var validator = CriarValidator();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var slotsResult = FormacaoHelper.ObterSlots(formacao);
         Assert.True(slotsResult.IsSuccess);
         var slots = slotsResult.Value;

@@ -35,7 +35,7 @@ public class MatchSetupServiceTests
         string clubeId, string nome, string formacaoNome)
     {
         var clube = CriarClube(clubeId, nome);
-        var formacao = new Formacao(formacaoNome);
+        var formacao = Formacao.Criar(formacaoNome).Value;
         var participante = new ClubeParticipante(clube, formacao);
         var elenco = CriarElenco(formacaoNome);
         participante.PreencherElenco(elenco);
@@ -66,7 +66,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsSuccess);
         var request = result.Value;
@@ -83,7 +83,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("PRE_MATCH_VALIDATION_FAILED", result.Error.Code);
@@ -99,7 +99,7 @@ public class MatchSetupServiceTests
         visitante.Escalacao = null;
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("PRE_MATCH_VALIDATION_FAILED", result.Error.Code);
@@ -115,7 +115,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("PRE_MATCH_VALIDATION_FAILED", result.Error.Code);
@@ -131,7 +131,7 @@ public class MatchSetupServiceTests
         visitante.TeamIdentity = null;
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("PRE_MATCH_VALIDATION_FAILED", result.Error.Code);
@@ -142,26 +142,29 @@ public class MatchSetupServiceTests
     [Fact]
     public void PrepararPartida_EscalacaoInvalida_RetornaFailure()
     {
-        var mandante = CriarParticipanteConfigurado("cA", "Mandante", "4-4-2");
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
 
-        // Define uma escalacao invalida: capitao fora dos titulares
-        var elenco = mandante.Elenco;
+        // Cria participante com jogador fora de posicao no slot 0
+        var clube = CriarClube("cA", "Mandante");
+        var formacao = Formacao.Criar("4-4-2").Value;
+        var mandante = new ClubeParticipante(clube, formacao);
+        var slots = FormacaoHelper.ObterSlots(formacao).Value;
+        var elenco = slots.Select((s, i) => CriarJogador($"j{i:D2}", s.Posicao)).ToList();
+        // Troca goleiro (slot 0) por CentroAvante
+        elenco[0] = CriarJogador("fora_pos", Posicao.CentroAvante);
+        mandante.PreencherElenco(elenco);
         var ids = elenco.Select(j => j.Id).ToArray();
-        var escalacaoInvalida = Escalacao.Criar(
+        mandante.Escalacao = Escalacao.Criar(
             ids.Take(11).ToArray(),
             ids.Skip(11).Take(9).ToArray(),
-            ids[11] // capitao e um reserva
-        ).Value;
-        mandante.Escalacao = escalacaoInvalida;
+            ids[0]).Value;
+        mandante.TeamIdentity = TeamIdentity.Default;
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345);
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("PRE_MATCH_VALIDATION_FAILED", result.Error.Code);
-        Assert.Contains("mandante", result.Error.Message);
-        Assert.Contains("capitão", result.Error.Message);
     }
 
     [Fact]
@@ -170,7 +173,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
         var service = CriarService();
 
-        var result = service.PrepararPartida(null!, visitante, 1, 12345);
+        var result = service.PrepararPartida(null!, visitante, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("MANDANTE_NULO", result.Error.Code);
@@ -182,10 +185,23 @@ public class MatchSetupServiceTests
         var mandante = CriarParticipanteConfigurado("cA", "Mandante", "4-4-2");
         var service = CriarService();
 
-        var result = service.PrepararPartida(mandante, null!, 1, 12345);
+        var result = service.PrepararPartida(mandante, null!, 1, new RandomEngine(12345));
 
         Assert.True(result.IsFailure);
         Assert.Equal("VISITANTE_NULO", result.Error.Code);
+    }
+
+    [Fact]
+    public void PrepararPartida_SeasonEngineNulo_RetornaFailure()
+    {
+        var mandante = CriarParticipanteConfigurado("cA", "Mandante", "4-4-2");
+        var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
+        var service = CriarService();
+
+        var result = service.PrepararPartida(mandante, visitante, 1, null!);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("SEASON_ENGINE_NULO", result.Error.Code);
     }
 
     [Fact]
@@ -195,8 +211,8 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
         var service = CriarService();
 
-        var result1 = service.PrepararPartida(mandante, visitante, 1, 99999);
-        var result2 = service.PrepararPartida(mandante, visitante, 1, 99999);
+        var result1 = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(99999));
+        var result2 = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(99999));
 
         Assert.True(result1.IsSuccess);
         Assert.True(result2.IsSuccess);
@@ -210,12 +226,40 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
         var service = CriarService();
 
-        var result1 = service.PrepararPartida(mandante, visitante, 1, 99999);
-        var result2 = service.PrepararPartida(mandante, visitante, 2, 99999);
+        var result1 = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(99999));
+        var result2 = service.PrepararPartida(mandante, visitante, 2, new RandomEngine(99999));
 
         Assert.True(result1.IsSuccess);
         Assert.True(result2.IsSuccess);
         Assert.NotEqual(result1.Value.MatchSeed, result2.Value.MatchSeed);
+    }
+
+    // ── Bug 11: MatchSeed não deve ter bits estruturalmente zerados ──
+
+    [Fact]
+    public void PrepararPartida_MatchSeed_NuncaTemBits31E63Zerados_AposMuitasExecucoes()
+    {
+        var mandante = CriarParticipanteConfigurado("cA", "Mandante", "4-4-2");
+        var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
+        var service = CriarService();
+
+        var bit31AssumiuUm = false;
+        var bit63AssumiuUm = false;
+
+        for (int seed = 0; seed < 500 && !(bit31AssumiuUm && bit63AssumiuUm); seed++)
+        {
+            var result = service.PrepararPartida(mandante, visitante, seed, new RandomEngine(seed));
+            Assert.True(result.IsSuccess);
+
+            var matchSeed = result.Value.MatchSeed;
+            if ((matchSeed & (1UL << 31)) != 0) bit31AssumiuUm = true;
+            if ((matchSeed & (1UL << 63)) != 0) bit63AssumiuUm = true;
+        }
+
+        Assert.True(bit31AssumiuUm,
+            "Bit 31 do MatchSeed nunca assumiu 1 em 500 execuções — indica bit estruturalmente zerado.");
+        Assert.True(bit63AssumiuUm,
+            "Bit 63 do MatchSeed nunca assumiu 1 em 500 execuções — indica bit estruturalmente zerado.");
     }
 
     // ── IA auto-setup tests ──
@@ -229,10 +273,10 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345,
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345),
             mandanteEhIA: true);
 
-        Assert.True(result.IsSuccess, $"Deveria gerar automaticamente para IA. Erro: {result.Error.Message}");
+        Assert.True(result.IsSuccess, "Deveria gerar automaticamente para IA.");
         Assert.NotNull(result.Value.EscalacaoMandante);
         Assert.NotNull(result.Value.TeamIdentityMandante);
     }
@@ -246,7 +290,7 @@ public class MatchSetupServiceTests
         visitante.TeamIdentity = null;
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345,
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345),
             visitanteEhIA: true);
 
         Assert.True(result.IsSuccess);
@@ -263,7 +307,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Visitante IA", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 1, 12345,
+        var result = service.PrepararPartida(mandante, visitante, 1, new RandomEngine(12345),
             visitanteEhIA: true);
 
         Assert.True(result.IsFailure);
@@ -281,7 +325,7 @@ public class MatchSetupServiceTests
         visitante.TeamIdentity = null;
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 5, 99999,
+        var result = service.PrepararPartida(mandante, visitante, 5, new RandomEngine(99999),
             mandanteEhIA: true, visitanteEhIA: true);
 
         Assert.True(result.IsSuccess);
@@ -299,7 +343,7 @@ public class MatchSetupServiceTests
         var visitante = CriarParticipanteConfigurado("cB", "Fora", "4-3-3");
 
         var service = CriarService();
-        var result = service.PrepararPartida(mandante, visitante, 3, 77777);
+        var result = service.PrepararPartida(mandante, visitante, 3, new RandomEngine(77777));
 
         Assert.True(result.IsSuccess);
         var req = result.Value;

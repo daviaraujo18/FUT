@@ -1,3 +1,4 @@
+using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.Season;
 using FutSimulator.World;
@@ -37,7 +38,7 @@ public class DraftLogFormatterTests
 
     private static ClubeParticipante CriarParticipante(Clube clube)
     {
-        return new ClubeParticipante(clube, new Formacao("4-4-2"));
+        return new ClubeParticipante(clube, Formacao.Criar("4-4-2").Value);
     }
 
     private static DraftLogEntry CriarEntryExemplo()
@@ -63,8 +64,7 @@ public class DraftLogFormatterTests
             Posicao.Goleiro,
             candidatos.AsReadOnly(),
             escolhido,
-            rejeitados,
-            new DateTimeOffset(2026, 7, 23, 10, 0, 0, TimeSpan.Zero)
+            rejeitados
         );
     }
 

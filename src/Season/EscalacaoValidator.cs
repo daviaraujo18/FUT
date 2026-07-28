@@ -13,6 +13,11 @@ public sealed class EscalacaoValidator : IEscalacaoValidator
         if (elenco is null)
             return Error.From("ELENCO_NULO", "O elenco não pode ser nulo.");
 
+        if (escalacao.Titulares is null || escalacao.Titulares.Length != 11)
+            return Error.From("ESCALACAO_TITULARES_INVALIDA", "A escalação deve ter exatamente 11 titulares.");
+        if (escalacao.Reservas is null || escalacao.Reservas.Length != 9)
+            return Error.From("ESCALACAO_RESERVAS_INVALIDA", "A escalação deve ter exatamente 9 reservas.");
+
         var jogadoresPorId = elenco.ToDictionary(j => j.Id);
 
         var slots = formacao.Slots;
@@ -71,32 +76,18 @@ public sealed class EscalacaoValidator : IEscalacaoValidator
             return Error.From("CAPITAO_FORA_DOS_TITULARES",
                 "O capitão deve estar entre os 11 titulares.");
 
-        if (escalacao.CobradorPenalti.HasValue &&
-            !estaNaEscalacao(escalacao, escalacao.CobradorPenalti.Value))
-        {
-            return Error.From("COBRADOR_PENALTI_FORA",
-                "O cobrador de pênaltis deve estar na escalação.");
-        }
+        if (escalacao.CobradorPenalti.HasValue && escalacao.CobradorPenalti.Value == default)
+            return Error.From("COBRADOR_PENALTI_DEFAULT",
+                "O cobrador de pênaltis não pode ser um JogadorId vazio.");
 
-        if (escalacao.CobradorFaltas.HasValue &&
-            !estaNaEscalacao(escalacao, escalacao.CobradorFaltas.Value))
-        {
-            return Error.From("COBRADOR_FALTAS_FORA",
-                "O cobrador de faltas deve estar na escalação.");
-        }
+        if (escalacao.CobradorFaltas.HasValue && escalacao.CobradorFaltas.Value == default)
+            return Error.From("COBRADOR_FALTAS_DEFAULT",
+                "O cobrador de faltas não pode ser um JogadorId vazio.");
 
-        if (escalacao.CobradorEscanteios.HasValue &&
-            !estaNaEscalacao(escalacao, escalacao.CobradorEscanteios.Value))
-        {
-            return Error.From("COBRADOR_ESCANTEIOS_FORA",
-                "O cobrador de escanteios deve estar na escalação.");
-        }
+        if (escalacao.CobradorEscanteios.HasValue && escalacao.CobradorEscanteios.Value == default)
+            return Error.From("COBRADOR_ESCANTEIOS_DEFAULT",
+                "O cobrador de escanteios não pode ser um JogadorId vazio.");
 
         return true;
-    }
-
-    private static bool estaNaEscalacao(Escalacao e, JogadorId id)
-    {
-        return e.Titulares.Contains(id) || e.Reservas.Contains(id);
     }
 }

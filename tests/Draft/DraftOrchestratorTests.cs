@@ -42,7 +42,7 @@ public class DraftOrchestratorTests
 
     private static ClubeParticipante CriarParticipante(Clube clube, string formacao = "4-4-2")
     {
-        return new ClubeParticipante(clube, new Formacao(formacao));
+        return new ClubeParticipante(clube, Formacao.Criar(formacao).Value);
     }
 
     /// <summary>
@@ -259,7 +259,7 @@ public class DraftOrchestratorTests
         var clube = CriarClube("cFormInv", "Formacao Invalida");
         var pool = CriarPoolMinimo(clube);
 
-        var participante = new ClubeParticipante(clube, new Formacao("2-7-2")); // formacao nao suportada
+        var participante = new ClubeParticipante(clube, new Formacao()); // formacao invalida (nome = null)
         var participantes = new List<ClubeParticipante> { participante };
         var temporada = new Temporada(1);
         var engine = new RandomEngine(1);
@@ -324,7 +324,7 @@ public class DraftOrchestratorTests
         // Assert
         Assert.True(result.IsSuccess);
 
-        var slotsResult = FormacaoHelper.ObterSlots(new Formacao("4-3-3"));
+        var slotsResult = FormacaoHelper.ObterSlots(Formacao.Criar("4-3-3").Value);
         Assert.True(slotsResult.IsSuccess);
         var slotsEsperados = slotsResult.Value;
 

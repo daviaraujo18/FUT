@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using FutSimulator.Core;
 
 namespace FutSimulator.Season;
@@ -24,7 +22,7 @@ public sealed class MatchSetupService : IMatchSetupService
         ClubeParticipante mandante,
         ClubeParticipante visitante,
         int partidaIndex,
-        ulong seasonSeed,
+        IRandomEngine seasonEngine,
         bool mandanteEhIA = false,
         bool visitanteEhIA = false)
     {
@@ -32,30 +30,66 @@ public sealed class MatchSetupService : IMatchSetupService
             return Error.From("MANDANTE_NULO", "O clube mandante não pode ser nulo.");
         if (visitante is null)
             return Error.From("VISITANTE_NULO", "O clube visitante não pode ser nulo.");
+        if (seasonEngine is null)
+            return Error.From("SEASON_ENGINE_NULO", "O motor de aleatoriedade da temporada não pode ser nulo.");
 
-        var autoPreencherResult = AutoPreencherIA(mandante, mandanteEhIA);
-        if (autoPreencherResult.IsFailure)
-            return autoPreencherResult.Error;
+        // Salva estado original para rollback em caso de falha (Bug 1)
+        var mandanteEscalacaoOriginal = mandante.Escalacao;
+        var mandanteTiOriginal = mandante.TeamIdentity;
+        var visitanteEscalacaoOriginal = visitante.Escalacao;
+        var visitanteTiOriginal = visitante.TeamIdentity;
 
-        autoPreencherResult = AutoPreencherIA(visitante, visitanteEhIA);
-        if (autoPreencherResult.IsFailure)
-            return autoPreencherResult.Error;
+        var success = false;
+        try
+        {
+            // IA auto-preenchimento (pode falhar)
+            var result = AutoPreencherIA(mandante, mandanteEhIA);
+            if (result.IsFailure)
+                return result.Error;
 
-        var validacao = _preMatchValidator.ValidarPrePartida(mandante, visitante);
-        if (validacao.IsFailure)
-            return Error.From("PRE_MATCH_VALIDATION_FAILED", validacao.Error.Message);
+            result = AutoPreencherIA(visitante, visitanteEhIA);
+            if (result.IsFailure)
+                return result.Error;
 
-        var matchSeed = DerivarSeed(seasonSeed, $"match_{partidaIndex}");
+            // Validação de pré-partida
+            var validacao = _preMatchValidator.ValidarPrePartida(mandante, visitante);
+            if (validacao.IsFailure)
+                return Error.From("PRE_MATCH_VALIDATION_FAILED", validacao.Error.Message);
 
-        return new MatchSetupRequest(
-            mandante.Id,
-            visitante.Id,
-            mandante.Escalacao.Value,
-            visitante.Escalacao.Value,
-            mandante.TeamIdentity.Value,
-            visitante.TeamIdentity.Value,
-            matchSeed,
-            partidaIndex);
+            // Deriva seed usando sub-stream da RandomEngine (ADR-006, Bug 5)
+            // Bug 11: NextInt(0, int.MaxValue) nunca usa o bit mais significativo do int
+            // (range exclusivo, max = int.MaxValue), zerando estruturalmente os bits 31 e 63
+            // do matchSeed. Corrigido usando o range completo de int (int.MinValue..int.MaxValue),
+            // que cobre todos os 32 bits de cada metade sem deixar bits estruturalmente fixos.
+            var matchEngine = seasonEngine.Derive($"match_{partidaIndex}");
+            var high = unchecked((uint)matchEngine.NextInt(int.MinValue, int.MaxValue));
+            var low = unchecked((uint)matchEngine.NextInt(int.MinValue, int.MaxValue));
+            var matchSeed = ((ulong)high << 32) | low;
+
+            success = true;
+
+            return new MatchSetupRequest(
+                mandante.Id,
+                visitante.Id,
+                mandante.Escalacao.Value,
+                visitante.Escalacao.Value,
+                mandante.TeamIdentity.Value,
+                visitante.TeamIdentity.Value,
+                matchSeed,
+                partidaIndex);
+        }
+        finally
+        {
+            // Rollback: se algo falhou (success=false), restaura estado original
+            // Isso garante atomicidade: tudo ou nada
+            if (!success)
+            {
+                mandante.Escalacao = mandanteEscalacaoOriginal;
+                mandante.TeamIdentity = mandanteTiOriginal;
+                visitante.Escalacao = visitanteEscalacaoOriginal;
+                visitante.TeamIdentity = visitanteTiOriginal;
+            }
+        }
     }
 
     private Result<bool> AutoPreencherIA(ClubeParticipante clube, bool ehIA)
@@ -79,12 +113,5 @@ public sealed class MatchSetupService : IMatchSetupService
         }
 
         return true;
-    }
-
-    private static ulong DerivarSeed(ulong baseSeed, string context)
-    {
-        var input = Encoding.UTF8.GetBytes($"{baseSeed}:{context}");
-        var hash = SHA256.HashData(input);
-        return BitConverter.ToUInt64(hash, 0);
     }
 }

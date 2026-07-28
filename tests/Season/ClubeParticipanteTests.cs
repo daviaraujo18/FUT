@@ -50,7 +50,7 @@ public class ClubeParticipanteTests
     public void CriarClubeParticipante_ReferenciaClubeCorreto()
     {
         var clube = CriarClube("Flamengo");
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.Same(clube, participante.Clube);
@@ -62,7 +62,7 @@ public class ClubeParticipanteTests
     public void CriarClubeParticipante_ElencoInicialmenteVazio()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.NotNull(participante.Elenco);
@@ -73,7 +73,7 @@ public class ClubeParticipanteTests
     public void PreencherElenco_AdicionaJogadoresCorretamente()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var jogadores = Criar20Jogadores();
@@ -90,7 +90,7 @@ public class ClubeParticipanteTests
     public void PreencherElenco_QuandoJaPreenchido_RetornaFailure()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var jogadores1 = Criar20Jogadores();
@@ -109,7 +109,7 @@ public class ClubeParticipanteTests
     public void CriarClubeParticipante_ArmazenaFormacaoCorretamente()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("3-5-2");
+        var formacao = Formacao.Criar("3-5-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.Equal("3-5-2", participante.Formacao.Nome);
@@ -119,7 +119,7 @@ public class ClubeParticipanteTests
     public void CriarClubeParticipante_TeamIdentityInicialmenteNull()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.Null(participante.TeamIdentity);
@@ -129,7 +129,7 @@ public class ClubeParticipanteTests
     public void CriarClubeParticipante_EscalacaoInicialmenteNull()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.Null(participante.Escalacao);
@@ -140,7 +140,7 @@ public class ClubeParticipanteTests
     {
         var clube1 = CriarClube("Clube A");
         var clube2 = CriarClube("Clube B");
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         var p1 = new ClubeParticipante(clube1, formacao);
         var p2 = new ClubeParticipante(clube2, formacao);
@@ -152,7 +152,7 @@ public class ClubeParticipanteTests
     public void ClubeParticipanteId_PropriedadeValue_RetornaGuid()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.NotEqual(default, participante.Id.Value);
@@ -162,7 +162,7 @@ public class ClubeParticipanteTests
     public void PreencherElenco_RetornaProprioParticipante_EmCasoDeSucesso()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-3-3");
+        var formacao = Formacao.Criar("4-3-3").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var jogadores = Criar20Jogadores();
@@ -177,7 +177,7 @@ public class ClubeParticipanteTests
     public void PreencherElenco_ComMenosDe20Jogadores_RetornaFailure()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var jogadores = new List<Jogador>
@@ -193,7 +193,7 @@ public class ClubeParticipanteTests
     public void PreencherElenco_ComJogadoresDuplicados_RetornaFailure()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var jogador = CriarJogador("Duplicado", Posicao.Goleiro);
@@ -211,7 +211,7 @@ public class ClubeParticipanteTests
     public void AlterarEscalacao_EntrePartidas_Possivel()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         var slots = FormacaoHelper.ObterSlots("4-4-2").Value;
@@ -243,7 +243,7 @@ public class ClubeParticipanteTests
     public void AlterarTeamIdentity_EntrePartidas_Possivel()
     {
         var clube = CriarClube();
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var participante = new ClubeParticipante(clube, formacao);
 
         Assert.Null(participante.TeamIdentity);

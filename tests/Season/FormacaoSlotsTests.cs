@@ -9,7 +9,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_Tem20Slots()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         Assert.Equal(20, formacao.Slots.Count);
     }
@@ -17,7 +17,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_11Titulares_e_9Reservas()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var titulares = formacao.Slots.Where(s => s.Tipo == TipoSlot.Titular).ToList();
         var reservas = formacao.Slots.Where(s => s.Tipo == TipoSlot.Reserva).ToList();
 
@@ -28,7 +28,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_SlotsIndicesDe0a19()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var indices = formacao.Slots.Select(s => s.Indice).OrderBy(i => i).ToList();
 
         Assert.Equal(20, indices.Count);
@@ -40,7 +40,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_TitularesIndices0a10()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var titulares = formacao.Slots.Where(s => s.Tipo == TipoSlot.Titular).ToList();
 
         Assert.All(titulares, s => Assert.InRange(s.Indice, 0, 10));
@@ -49,7 +49,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_ReservasIndices11a19()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
         var reservas = formacao.Slots.Where(s => s.Tipo == TipoSlot.Reserva).ToList();
 
         Assert.All(reservas, s => Assert.InRange(s.Indice, 11, 19));
@@ -62,7 +62,7 @@ public class FormacaoSlotsTests
 
         foreach (var nome in formacoes)
         {
-            var result = FormacaoHelper.ObterSlots(new Formacao(nome));
+            var result = FormacaoHelper.ObterSlots(Formacao.Criar(nome).Value);
 
             Assert.True(result.IsSuccess, $"Formação {nome} deveria ser reconhecida.");
             Assert.Equal(20, result.Value.Count);
@@ -72,7 +72,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void ObterSlots_FormacaoInvalida_RetornaFailure()
     {
-        var result = FormacaoHelper.ObterSlots(new Formacao("2-7-2"));
+        var result = FormacaoHelper.ObterSlots(new Formacao());
 
         Assert.True(result.IsFailure);
         Assert.Equal("FORMACAO_NAO_RECONHECIDA", result.Error.Code);
@@ -81,7 +81,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void ObterSlots_FormacaoNomeVazio_RetornaFailure()
     {
-        var result = FormacaoHelper.ObterSlots(new Formacao(""));
+        var result = FormacaoHelper.ObterSlots(new Formacao());
 
         Assert.True(result.IsFailure);
     }
@@ -106,7 +106,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_Slots_PrimeiroETitular_Goleiro()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         Assert.Equal(TipoSlot.Titular, formacao.Slots[0].Tipo);
         Assert.Equal(Posicao.Goleiro, formacao.Slots[0].Posicao);
@@ -116,7 +116,7 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_Slots_UltimoEReserva()
     {
-        var formacao = new Formacao("4-4-2");
+        var formacao = Formacao.Criar("4-4-2").Value;
 
         Assert.Equal(TipoSlot.Reserva, formacao.Slots[19].Tipo);
         Assert.Equal(19, formacao.Slots[19].Indice);
@@ -213,34 +213,35 @@ public class FormacaoSlotsTests
     [Fact]
     public void Formacao_ComSlots_FormacoesTemPosicoesEsperadas()
     {
-        var f442 = new Formacao("4-4-2");
+        var f442 = Formacao.Criar("4-4-2").Value;
         Assert.Equal(Posicao.Goleiro, f442.Slots[0].Posicao);
         Assert.Equal(Posicao.CentroAvante, f442.Slots[10].Posicao);
         Assert.Equal(Posicao.Goleiro, f442.Slots[11].Posicao);
 
-        var f433 = new Formacao("4-3-3");
+        var f433 = Formacao.Criar("4-3-3").Value;
         Assert.Equal(Posicao.Goleiro, f433.Slots[0].Posicao);
         Assert.Equal(Posicao.PontaEsquerda, f433.Slots[10].Posicao);
 
-        var f352 = new Formacao("3-5-2");
+        var f352 = Formacao.Criar("3-5-2").Value;
         Assert.Equal(Posicao.Goleiro, f352.Slots[0].Posicao);
         Assert.Equal(Posicao.Zagueiro, f352.Slots[1].Posicao);
         Assert.Equal(Posicao.CentroAvante, f352.Slots[10].Posicao);
 
-        var f4231 = new Formacao("4-2-3-1");
+        var f4231 = Formacao.Criar("4-2-3-1").Value;
         Assert.Equal(Posicao.VolanteDefensivo, f4231.Slots[5].Posicao);
         Assert.Equal(Posicao.CentroAvante, f4231.Slots[10].Posicao);
 
-        var f4141 = new Formacao("4-1-4-1");
+        var f4141 = Formacao.Criar("4-1-4-1").Value;
         Assert.Equal(Posicao.VolanteDefensivo, f4141.Slots[5].Posicao);
         Assert.Equal(Posicao.CentroAvante, f4141.Slots[10].Posicao);
     }
 
     [Fact]
-    public void Formacao_NomeInvalido_RetornaSlotsVazios()
+    public void Criar_FormacaoNomeInvalido_RetornaFailure()
     {
-        var formacao = new Formacao("invalida");
+        var result = Formacao.Criar("invalida");
 
-        Assert.Empty(formacao.Slots);
+        Assert.True(result.IsFailure);
+        Assert.Equal("FORMACAO_NAO_RECONHECIDA", result.Error.Code);
     }
 }

@@ -64,17 +64,35 @@ public readonly record struct Escalacao
             return Error.From("CAPITAO_NAO_TITULAR",
                 "O capitão deve estar entre os 11 titulares.");
 
-        if (cobradorPenalti.HasValue && cobradorPenalti.Value != default && !todosOsIds.Contains(cobradorPenalti.Value))
-            return Error.From("COBRADOR_PENALTI_FORA_ESCALACAO",
-                "O cobrador de pênaltis deve estar na escalação.");
+        if (cobradorPenalti.HasValue)
+        {
+            if (cobradorPenalti.Value == default)
+                return Error.From("COBRADOR_PENALTI_DEFAULT",
+                    "O cobrador de pênaltis não pode ser um JogadorId vazio.");
+            if (!todosOsIds.Contains(cobradorPenalti.Value))
+                return Error.From("COBRADOR_PENALTI_FORA_ESCALACAO",
+                    "O cobrador de pênaltis deve estar na escalação.");
+        }
 
-        if (cobradorFaltas.HasValue && cobradorFaltas.Value != default && !todosOsIds.Contains(cobradorFaltas.Value))
-            return Error.From("COBRADOR_FALTAS_FORA_ESCALACAO",
-                "O cobrador de faltas deve estar na escalação.");
+        if (cobradorFaltas.HasValue)
+        {
+            if (cobradorFaltas.Value == default)
+                return Error.From("COBRADOR_FALTAS_DEFAULT",
+                    "O cobrador de faltas não pode ser um JogadorId vazio.");
+            if (!todosOsIds.Contains(cobradorFaltas.Value))
+                return Error.From("COBRADOR_FALTAS_FORA_ESCALACAO",
+                    "O cobrador de faltas deve estar na escalação.");
+        }
 
-        if (cobradorEscanteios.HasValue && cobradorEscanteios.Value != default && !todosOsIds.Contains(cobradorEscanteios.Value))
-            return Error.From("COBRADOR_ESCANTEIOS_FORA_ESCALACAO",
-                "O cobrador de escanteios deve estar na escalação.");
+        if (cobradorEscanteios.HasValue)
+        {
+            if (cobradorEscanteios.Value == default)
+                return Error.From("COBRADOR_ESCANTEIOS_DEFAULT",
+                    "O cobrador de escanteios não pode ser um JogadorId vazio.");
+            if (!todosOsIds.Contains(cobradorEscanteios.Value))
+                return Error.From("COBRADOR_ESCANTEIOS_FORA_ESCALACAO",
+                    "O cobrador de escanteios deve estar na escalação.");
+        }
 
         return new Escalacao(titulares, reservas, capitao, cobradorPenalti, cobradorFaltas, cobradorEscanteios);
     }
