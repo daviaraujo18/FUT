@@ -51,7 +51,7 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
 
 ---
 
-#### Tarefa 2 — Contratos de saída: EventoDePartida, MatchResult, EventBus payloads
+#### Tarefa 2 — [CONCLUÍDA] Contratos de saída: EventoDePartida, MatchResult, EventBus payloads
 
 - **User Story:** Como **Match Engine**, quero os tipos `EventoDePartida` (evento atômico de cada tick: passe, finalização, gol, falta, substituição, apito) e `MatchResult` (placar final, log completo, motivo de encerramento), para que os assinantes do EventBus (Stats, Debug, Presentation) possam consumir a partida sem acessar o `MatchState` interno.
 - **Rastreabilidade:** RF-20 (parcial — placar + log), RF-21 (engine única via eventos)
@@ -59,7 +59,7 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
 - **Dependências:** Nenhuma (independente de T1, mas semanticamente consome T1)
 
 - **Critérios de Aceite:**
-  - [ ] `EventoDePartida` é uma `readonly record struct` **pública** com:
+  - [x] `EventoDePartida` é uma `readonly record struct` **pública** com:
     - `long TimestampTick` (tempo de jogo em ms desde o início)
     - `TipoEvento` (enum: `ApitoInicial`, `ApitoFinal`, `Passe`, `Finalizacao`, `Gol`, `Defesa`, `Posse`, `Falta`, `Substituicao`, `Impedimento`, `Escanteio`, `Lateral`, `TiroDeMeta`, `CartaoAmarelo`, `CartaoVermelho`, `Penalti`, `InicioSegundoTempo`, `Acrescimo`, `BolaFora`)
     - `JogadorId? AutorId` (quem gerou o evento)
@@ -68,16 +68,16 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
     - `double PosX`, `double PosY` (posição no campo)
     - `string Descricao` (narrativa legível, ex.: "Gol de Fred (Mandante)!")
     - `Dictionary<string, object>? Metadata` (dados extras para Debug, ex.: `{"forca_chute": 85, "distancia": 22.5}`)
-  - [ ] `TipoEvento` é um enum público com os 19+ valores acima.
-  - [ ] `MatchResult` é uma `readonly record struct` **pública** com:
+  - [x] `TipoEvento` é um enum público com os 19+ valores acima.
+  - [x] `MatchResult` é uma `readonly record struct` **pública** com:
     - `Score PlacarFinal`
     - `IReadOnlyList<EventoDePartida> Eventos` (log completo da partida, em ordem cronológica)
     - `MotivoEncerramento` (enum: `TempoNormal`, `Prorrogacao`, `Penaltis`, `WOFaltoso`)
     - `int TotalTicksExecutados`
     - `TimeSpan DuracaoReal` (tempo decorrido no relógio da partida)
-  - [ ] Eventos são imutáveis após publicação — a lista em `MatchResult` é o log completo.
-  - [ ] `TipoEvento` inclui `Gol`, `Finalizacao`, `Passe`, `Posse`, `BolaFora`, `ApitoInicial`, `ApitoFinal`, `Falta`, `Substituicao` como os tipos usados na Sprint 4 (os demais são preparação para Sprint 5).
-  - [ ] Testes: criação de `EventoDePartida` e `MatchResult`; verificação de que a lista de eventos é imutável após construção.
+  - [x] Eventos são imutáveis após publicação — a lista em `MatchResult` é o log completo.
+  - [x] `TipoEvento` inclui `Gol`, `Finalizacao`, `Passe`, `Posse`, `BolaFora`, `ApitoInicial`, `ApitoFinal`, `Falta`, `Substituicao` como os tipos usados na Sprint 4 (os demais são preparação para Sprint 5).
+  - [x] Testes: criação de `EventoDePartida` e `MatchResult`; verificação de que a lista de eventos é imutável após construção.
 
 - **Arquivos envolvidos:** `MatchEngine/EventoDePartida.cs` (novo), `MatchEngine/TipoEvento.cs` (novo), `MatchEngine/MatchResult.cs` (novo), `MatchEngine/MotivoEncerramento.cs` (novo)
 - **Esforço:** **M** (3 pontos — múltiplos tipos de contrato, enum, imutabilidade)
@@ -86,7 +86,7 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
 
 ### [PERCEPTION]
 
-#### Tarefa 3 — Perception System (simplificado)
+#### Tarefa 3 — [CONCLUÍDA] Perception System (simplificado)
 
 - **User Story:** Como **Match Engine**, quero um `PerceptionSystem` que, dado um snapshot do `MatchState`, produza para cada jogador o que ele "percebe" no tick corrente (posição da bola, posição dos companheiros e adversários, distância ao gol, posse atual), para que a decisão do jogador (Utility AI na Sprint 5) tenha contexto. Na Sprint 4, a percepção alimenta apenas o placeholder de decisão.
 - **Rastreabilidade:** RN-01 (preparação estrutural)
@@ -94,8 +94,8 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
 - **Dependências:** Tarefa 1 (MatchSnapshot)
 
 - **Critérios de Aceite:**
-  - [ ] `PerceptionSystem` é uma classe **internal** com método `Perceber(MatchSnapshot snapshot, int indiceJogador)` → `PerceptionContext`.
-  - [ ] `PerceptionContext` é uma `readonly record struct` pública (para consumo por assinantes de debug no futuro) contendo:
+  - [x] `PerceptionSystem` é uma classe **internal** com método `Perceber(MatchSnapshot snapshot, int indiceJogador)` → `PerceptionContext`.
+  - [x] `PerceptionContext` é uma `readonly record struct` pública (para consumo por assinantes de debug no futuro) contendo:
     - `double DistanciaBola` (distância euclidiana do jogador à bola)
     - `double DirecaoBola` (ângulo do jogador para a bola)
     - `double DistanciaGolAdversario`
@@ -105,9 +105,9 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
     - `bool BolaEstaPropriaPosse` (se o clube do jogador está com a bola — `Possession`)
     - `double PosX`, `double PosY` (posição do jogador)
     - `int FadigaAtual`
-  - [ ] Para a Sprint 4, a percepção é **simplificada**: apenas distâncias euclidianas básicas, sem considerar linha de visada, velocidade ou estados emocionais.
-  - [ ] `PerceptionSystem` não tem estado mutável — é stateless (pode ser singleton).
-  - [ ] Testes: dado um snapshot conhecido, verificar distâncias e contagens corretas; jogador próximo da bola tem `DistanciaBola` pequena; se o clube do jogador tem a posse, `BolaEstaPropriaPosse` é `true`.
+  - [x] Para a Sprint 4, a percepção é **simplificada**: apenas distâncias euclidianas básicas, sem considerar linha de visada, velocidade ou estados emocionais.
+  - [x] `PerceptionSystem` não tem estado mutável — é stateless (pode ser singleton).
+  - [x] Testes: dado um snapshot conhecido, verificar distâncias e contagens corretas; jogador próximo da bola tem `DistanciaBola` pequena; se o clube do jogador tem a posse, `BolaEstaPropriaPosse` é `true`.
 
 - **Arquivos envolvidos:** `MatchEngine/PerceptionSystem.cs` (novo), `MatchEngine/PerceptionContext.cs` (novo)
 - **Esforço:** **P** (2 pontos — sistema stateless com cálculo geométrico simples)
@@ -355,7 +355,7 @@ A Sprint 4 produz uma partida que **roda sem crash do início ao fim**, com plac
 |--------|------|---------|--------|
 | 1 | MatchState: BallState, PlayerState, Clock, Score, Possession | M | 3 |
 | 2 | Contratos de saída: EventoDePartida, MatchResult | M | 3 |
-| 3 | Perception System (simplificado) | P | 2 |
+| 3 | Perception System (simplificado) | P ✅ | 2 |
 | 4 | Movement Engine + Ball Engine (física simplificada) | M | 3 |
 | 5 | Rules Engine básico: tempo, posse, substituições | M | 3 |
 | 6 | Match Controller: tick loop completo com decisão placeholder | G | 5 |
