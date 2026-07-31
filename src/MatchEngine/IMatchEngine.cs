@@ -1,5 +1,6 @@
 using FutSimulator.Core;
 using FutSimulator.Season;
+using FutSimulator.World;
 
 namespace FutSimulator.MatchEngine;
 
@@ -19,11 +20,21 @@ public interface IMatchEngine
     /// <param name="formacaoVisitante">Formação tática do clube visitante.</param>
     /// <param name="matchEngine">Gerador de aleatoriedade para a partida.</param>
     /// <param name="eventBus">Barramento de eventos para publicação.</param>
+    /// <param name="knockoutRules">
+    /// Regras de mata-mata. Se não-nulo e a partida terminar empatada, a Match
+    /// Engine executa prorrogação e/ou disputa de pênaltis (RF-19).
+    /// </param>
+    /// <param name="modoDebug">
+    /// Quando <c>true</c>, anexa metadados de decisão da Utility AI e de
+    /// resolução da Probability Engine aos eventos de ação (RF-28). Padrão: <c>false</c>.
+    /// </param>
     /// <returns>Resultado imutável da partida.</returns>
     MatchResult ExecutarPartida(
         MatchSetupRequest request,
         Formacao formacaoMandante,
         Formacao formacaoVisitante,
         IRandomEngine matchEngine,
-        IEventBus eventBus);
+        IEventBus eventBus,
+        KnockoutRules? knockoutRules = null,
+        bool modoDebug = false);
 }

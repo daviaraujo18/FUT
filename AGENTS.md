@@ -10,21 +10,18 @@
 
 ## 1. Identidade do Projeto
 
-> ⚙️ **Esta seção é preenchida pelo agente Brainstorm** ao final da Etapa 1 (Visão).
-> Não edite manualmente — os dados vêm da sessão de descoberta.
-
 - **Sistema:** Fut Simulator — simulador de futebol single-player offline centrado em temporada completa (Brasileirão + Copa do Brasil + Libertadores). O usuário atua como treinador: monta o elenco via Draft global, define TeamIdentity e escalação, acompanha a temporada. Todos os resultados emergem exclusivamente da Match Engine, sem scripts.
 - **Organização:** (a definir pelo dev)
-- **Stack principal:** **a decidir** na sessão do agente `cto`. Documentação de produto é intencionalmente agnóstica de tecnologia. Restrições vinculantes em `docs/inception/specification.md` (RN + NFR).
-- **Repositório de governança:** `docs/governance/` (rules ainda não preenchidas — pendência do dev, conforme `CLAUDE.md`).
-- **Sprint atual:** ver `docs/progress/_context.md` (Brainstorm concluído 2026-07-21; próximo passo: Summarizer + sessão de arquitetura com `cto`).
+- **Stack principal:** C#/.NET 8 (ADR-001). Documentação de produto é agnóstica de tecnologia.
+- **Repositório de governança:** `docs/governance/` (rules ativas via symlink).
+- **Sprint atual:** Sprint 2 concluída (2026-07-23). Próximo: Sprint 3 — Team Setup.
 
 ### Documentação oficial produzida no Brainstorm
 
 - Visão: `docs/inception/vision.md`
 - Requisitos (RF/RN/NFR): `docs/inception/specification.md` — 29 RF, 30 RN invioláveis, 11 NFR.
 - Modelo de domínio: `docs/analysis/full_domain_model.md`
-- Arquitetura (esqueletos, aguardando `cto`): `docs/architecture/{architecture,decisions,systems,integration}.md`
+- Arquitetura (definida pelo `cto`): `docs/architecture/{architecture,decisions,systems,integration}.md`
 - Glossário: `docs/glossary.md`
 - Material bruto original (GDS): `docs/raw/CAP_00.pdf` a `CAP_41.md` — referência histórica, fora do fluxo oficial.
 

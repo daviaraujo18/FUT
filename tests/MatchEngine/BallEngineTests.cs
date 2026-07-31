@@ -366,6 +366,60 @@ public class BallEngineTests
     }
 
     // ---------------------------------------------------------------
+    // N-01: Bola em X=0 (exato) deve poder ser movida
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void AtualizarBola_BolaEmXZero_DeveMoverParaDentroDoCampo()
+    {
+        // Arrange: bola exatamente em X=0.0 (guard anterior bloqueava)
+        var state = CriarMatchState();
+        DefinirBola(state, new BallState(0, 34, 0, 0, false, null));
+
+        // Act: força positiva em X
+        InvokeAtualizarBola(state, 5.0, 0);
+
+        // Assert: bola moveu (X > 0)
+        var bola = LerPropriedade<BallState>(state, "Bola");
+        Assert.True(bola.X > 0, $"Bola deveria ter se movido de X=0, mas X={bola.X}");
+    }
+
+    [Fact]
+    public void AtualizarBola_BolaEmXMax_DeveMoverParaDentroDoCampo()
+    {
+        // Arrange: bola exatamente em X=100.0 (guard anterior bloqueava)
+        var state = CriarMatchState();
+        DefinirBola(state, new BallState(100, 34, 0, 0, false, null));
+
+        // Act: força negativa em X
+        InvokeAtualizarBola(state, -5.0, 0);
+
+        // Assert: bola moveu (X < 100)
+        var bola = LerPropriedade<BallState>(state, "Bola");
+        Assert.True(bola.X < 100, $"Bola deveria ter se movido de X=100, mas X={bola.X}");
+    }
+
+    // ---------------------------------------------------------------
+    // N-03: Bola em X=0 com força negativa → BolaFora (operadores consistentes)
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void AtualizarBola_BolaEmXZeroForcaNegativa_DeveDispararBolaFora()
+    {
+        // Arrange: bola em X=0 (exato) — com guard fixo (< em vez de <=),
+        // a bola passa; se forca empurrar para fora, BolaFora deve disparar
+        var state = CriarMatchState();
+        DefinirBola(state, new BallState(0, 34, 0, 0, false, null));
+
+        // Act: força negativa empurra bola para X < 0
+        InvokeAtualizarBola(state, -5.0, 0);
+
+        // Assert: BolaFora foi disparado
+        var eventos = LerPropriedade<List<EventoDePartida>>(state, "EventosTickCorrente");
+        Assert.Contains(eventos, e => e.Tipo == TipoEvento.BolaFora);
+    }
+
+    // ---------------------------------------------------------------
     // Testes: MoverBolaComJogador
     // ---------------------------------------------------------------
 

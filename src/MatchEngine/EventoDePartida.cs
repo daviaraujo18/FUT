@@ -61,9 +61,11 @@ public readonly record struct EventoDePartida
         string descricao,
         Dictionary<string, object>? metadata)
     {
-        // L5: validação contra default(struct) — Descricao não pode ser vazia
         if (string.IsNullOrWhiteSpace(descricao))
             throw new ArgumentException("Descricao não pode ser nula ou vazia.", nameof(descricao));
+
+        if (timestampTick < 0)
+            throw new ArgumentOutOfRangeException(nameof(timestampTick), "TimestampTick não pode ser negativo.");
 
         TimestampTick = timestampTick;
         Tipo = tipo;
@@ -73,6 +75,6 @@ public readonly record struct EventoDePartida
         PosX = posX;
         PosY = posY;
         Descricao = descricao;
-        Metadata = metadata;
+        Metadata = metadata is not null ? new Dictionary<string, object>(metadata) : null;
     }
 }

@@ -9,8 +9,11 @@ public readonly record struct Clock
     /// <summary>Tempo total de jogo sem acréscimos (5400s = 2 × 45min).</summary>
     public int TempoTotalSegundos { get; }
 
-    /// <summary>Tempo decorrido desde o apito inicial.</summary>
+    /// <summary>Tempo decorrido no tempo corrente (reseta no intervalo).</summary>
     public int TempoDecorridoSegundos { get; }
+
+    /// <summary>Tempo real acumulado incluindo acréscimos de ambos os tempos (nunca reseta).</summary>
+    public int TempoRealSegundos { get; }
 
     /// <summary>Acréscimos concedidos pela arbitragem no tempo corrente.</summary>
     public int AcrescimosSegundos { get; }
@@ -26,6 +29,7 @@ public readonly record struct Clock
     {
         TempoTotalSegundos = tempoTotalSegundos;
         TempoDecorridoSegundos = tempoDecorridoSegundos;
+        TempoRealSegundos = tempoDecorridoSegundos;
         AcrescimosSegundos = acrescimosSegundos;
         PrimeiroTempo = primeiroTempo;
         PartidaEncerrada = false;
@@ -35,12 +39,14 @@ public readonly record struct Clock
     internal Clock(
         int tempoTotalSegundos,
         int tempoDecorridoSegundos,
+        int tempoRealSegundos,
         int acrescimosSegundos,
         bool primeiroTempo,
         bool partidaEncerrada)
     {
         TempoTotalSegundos = tempoTotalSegundos;
         TempoDecorridoSegundos = tempoDecorridoSegundos;
+        TempoRealSegundos = tempoRealSegundos;
         AcrescimosSegundos = acrescimosSegundos;
         PrimeiroTempo = primeiroTempo;
         PartidaEncerrada = partidaEncerrada;
@@ -56,7 +62,11 @@ public readonly record struct Clock
         if (PartidaEncerrada)
             return this;
 
+        if (segundos < 0)
+            throw new ArgumentOutOfRangeException(nameof(segundos), "Segundos não pode ser negativo.");
+
         int novoTempoDecorrido = TempoDecorridoSegundos + segundos;
+        int novoTempoReal = TempoRealSegundos + segundos;
         bool novoPrimeiroTempo = PrimeiroTempo;
         bool encerrada = false;
 
@@ -82,6 +92,6 @@ public readonly record struct Clock
             }
         }
 
-        return new Clock(TempoTotalSegundos, novoTempoDecorrido, AcrescimosSegundos, novoPrimeiroTempo, encerrada);
+        return new Clock(TempoTotalSegundos, novoTempoDecorrido, novoTempoReal, AcrescimosSegundos, novoPrimeiroTempo, encerrada);
     }
 }

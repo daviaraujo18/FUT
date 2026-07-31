@@ -26,5 +26,9 @@ public enum TipoEvento
     Penalti,
     InicioSegundoTempo,
     Acrescimo,
-    BolaFora
+    BolaFora,
+    InicioProrrogacao,
+    FimProrrogacao,
+    InicioPenaltis,
+    FimPenaltis
 }

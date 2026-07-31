@@ -4,8 +4,9 @@ namespace FutSimulator.MatchEngine;
 
 /// <summary>
 /// Interface para o sistema de decisão de jogadores.
-/// <see cref="PlaceholderDecisionSystem"/> implementa na Sprint 4.
-/// A Sprint 5 substituirá pela Utility AI real.
+/// Implementada por <see cref="UtilityAIDecisionSystem"/> (Sprint 5).
+/// O <see cref="PlaceholderDecisionSystem"/> da Sprint 4 é mantido apenas
+/// para testes de regressão — não é usado no fluxo principal.
 /// </summary>
 internal interface IDecisionSystem
 {

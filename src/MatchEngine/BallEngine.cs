@@ -27,6 +27,10 @@ internal sealed class BallEngine
     {
         var bola = state.Bola;
 
+        // Se a bola já está fora, ignora nova força (B-07)
+        if (bola.X is < 0.0 or > 100.0 || bola.Y is < 0.0 or > 68.0)
+            return;
+
         // Velocidade efetiva = velocidade atual + nova força aplicada
         double velX = bola.VelocidadeX + forcaX;
         double velY = bola.VelocidadeY + forcaY;
@@ -152,7 +156,7 @@ internal sealed class BallEngine
         for (int i = 0; i < 22; i++)
         {
             var jogador = state.Jogadores[i];
-            if (!jogador.EmCampo)
+            if (!jogador.EmCampo || jogador.Suspenso)
                 continue;
 
             double dx = jogador.X - bola.X;

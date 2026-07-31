@@ -33,6 +33,24 @@ internal sealed class MatchState
     /// <summary>Clube com a posse de bola.</summary>
     public Possession Posse { get; internal set; }
 
+    /// <summary>IDs dos reservas do mandante disponíveis para substituição.</summary>
+    public JogadorId[] SubstitutosMandante { get; }
+
+    /// <summary>IDs dos reservas do visitante disponíveis para substituição.</summary>
+    public JogadorId[] SubstitutosVisitante { get; }
+
+    /// <summary>Escalação do mandante (para consulta de cobradores, etc.).</summary>
+    public Escalacao EscMandante { get; }
+
+    /// <summary>Escalação do visitante (para consulta de cobradores, etc.).</summary>
+    public Escalacao EscVisitante { get; }
+
+    /// <summary>ID do clube mandante (para eventos e metadados de encerramento).</summary>
+    public ClubeParticipanteId MandanteId { get; }
+
+    /// <summary>ID do clube visitante (para eventos e metadados de encerramento).</summary>
+    public ClubeParticipanteId VisitanteId { get; }
+
     /// <summary>
     /// Buffer de eventos gerados no tick corrente.
     /// É limpo a cada novo tick pelo MatchController.
@@ -48,13 +66,25 @@ internal sealed class MatchState
         PlayerState[] jogadores,
         Score placar,
         Clock relogio,
-        Possession posse)
+        Possession posse,
+        JogadorId[] substitutosMandante,
+        JogadorId[] substitutosVisitante,
+        Escalacao escMandante,
+        Escalacao escVisitante,
+        ClubeParticipanteId mandanteId,
+        ClubeParticipanteId visitanteId)
     {
         Bola = bola;
         Jogadores = jogadores;
         Placar = placar;
         Relogio = relogio;
         Posse = posse;
+        SubstitutosMandante = substitutosMandante;
+        SubstitutosVisitante = substitutosVisitante;
+        EscMandante = escMandante;
+        EscVisitante = escVisitante;
+        MandanteId = mandanteId;
+        VisitanteId = visitanteId;
         EventosTickCorrente = new List<EventoDePartida>();
     }
 
@@ -108,7 +138,14 @@ internal sealed class MatchState
         var relogio = new Clock(5400, 0, 0, primeiroTempo: true);
         var posse = Possession.Nenhum;
 
-        return new MatchState(bola, jogadores, placar, relogio, posse);
+        return new MatchState(
+            bola, jogadores, placar, relogio, posse,
+            request.EscalacaoMandante.Reservas,
+            request.EscalacaoVisitante.Reservas,
+            request.EscalacaoMandante,
+            request.EscalacaoVisitante,
+            request.MandanteId,
+            request.VisitanteId);
     }
 
     // ---------------------------------------------------------------
@@ -169,12 +206,12 @@ internal sealed class MatchState
             Posicao.Goleiro => (45.0, 55.0),
             Posicao.Zagueiro => (30.0, 70.0),
             Posicao.LateralDireito => (0.0, 15.0),
-            Posicao.LateralEsquerdo => (85.0, 100.0),
+            Posicao.LateralEsquerdo => (53.0, 68.0),
             Posicao.VolanteDefensivo => (35.0, 65.0),
             Posicao.Meia => (30.0, 70.0),
             Posicao.MeiaAtacante => (35.0, 65.0),
             Posicao.PontaDireita => (0.0, 20.0),
-            Posicao.PontaEsquerda => (80.0, 100.0),
+            Posicao.PontaEsquerda => (48.0, 68.0),
             Posicao.CentroAvante => (30.0, 70.0),
             _ => (30.0, 70.0)
         };
@@ -182,7 +219,7 @@ internal sealed class MatchState
         // Y aleatório dentro da faixa específica da posição, com ±5 de variação
         double y = yMin + random.NextDouble() * (yMax - yMin);
         y += random.NextDouble() * 10.0 - 5.0;
-        y = Math.Clamp(y, 0.0, 100.0);
+        y = Math.Clamp(y, 0.0, 68.0);
 
         return (x, y);
     }

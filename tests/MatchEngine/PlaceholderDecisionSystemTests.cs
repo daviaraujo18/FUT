@@ -59,16 +59,15 @@ public class PlaceholderDecisionSystemTests
         var random = new RandomEngine(42);
 
         var decisao = Decidir(contexto, random);
-        var acao = LerDecisaoProp<string>(decisao, "Acao");
+        var acao = LerDecisaoProp<object>(decisao, "Acao").ToString();
 
-        var acoesValidas = new[] { "passe", "conduzir", "finalizar", "virar" };
+        var acoesValidas = new[] { "Passe", "Conduzir", "Finalizar", "Virar" };
         Assert.Contains(acao, acoesValidas);
     }
 
     [Fact]
     public void Decidir_ComBola_PodeRetornarPasse()
     {
-        // Usa seed que produz passe (as primeiras chamadas de NextDouble)
         var contexto = CriarContexto(bolaPropriaPosse: true);
         var random = new RandomEngine(42);
 
@@ -77,19 +76,17 @@ public class PlaceholderDecisionSystemTests
         {
             var r = new RandomEngine(42 + i);
             var decisao = Decidir(contexto, r);
-            acoes.Add(LerDecisaoProp<string>(decisao, "Acao"));
+            acoes.Add(LerDecisaoProp<object>(decisao, "Acao").ToString());
         }
 
-        // Em 100 tentativas com seeds diferentes, deve passar por todas as ações
-        Assert.Contains("passe", acoes);
-        Assert.Contains("conduzir", acoes);
-        Assert.Contains("virar", acoes);
+        Assert.Contains("Passe", acoes);
+        Assert.Contains("Conduzir", acoes);
+        Assert.Contains("Virar", acoes);
     }
 
     [Fact]
     public void Decidir_ComBola_FinalizarSoQuandoPertoDoGol()
     {
-        // Contexto: perto do gol adversário (DistanciaGolAdversario = 20, ≤ 35)
         var contextoPerto = CriarContexto(
             bolaPropriaPosse: true,
             distanciaGolAdversario: 20.0,
@@ -103,17 +100,15 @@ public class PlaceholderDecisionSystemTests
         {
             var r = new RandomEngine(100 + i);
             var decisao = Decidir(contextoPerto, r);
-            acoes.Add(LerDecisaoProp<string>(decisao, "Acao"));
+            acoes.Add(LerDecisaoProp<object>(decisao, "Acao").ToString());
         }
 
-        // Com seed variada, eventualmente "finalizar" deve aparecer
-        Assert.Contains("finalizar", acoes);
+        Assert.Contains("Finalizar", acoes);
     }
 
     [Fact]
     public void Decidir_ComBola_NaoFinalizaQuandoLonge()
     {
-        // Contexto: longe do gol adversário (DistanciaGolAdversario = 60, > 35)
         var contextoLonge = CriarContexto(
             bolaPropriaPosse: true,
             distanciaGolAdversario: 60.0,
@@ -127,13 +122,10 @@ public class PlaceholderDecisionSystemTests
         {
             var r = new RandomEngine(200 + i);
             var decisao = Decidir(contextoLonge, r);
-            acoes.Add(LerDecisaoProp<string>(decisao, "Acao"));
+            acoes.Add(LerDecisaoProp<object>(decisao, "Acao").ToString());
         }
 
-        // "finalizar" só deve aparecer se estiver ≤ 35u do gol
-        // Como está a 60u, "finalizar" nunca deve ser escolhido
-        // (cai em finalizar → mas está longe → cai em conduzir)
-        Assert.DoesNotContain("finalizar", acoes);
+        Assert.DoesNotContain("Finalizar", acoes);
     }
 
     // ---------------------------------------------------------------
@@ -147,9 +139,9 @@ public class PlaceholderDecisionSystemTests
         var random = new RandomEngine(42);
 
         var decisao = Decidir(contexto, random);
-        var acao = LerDecisaoProp<string>(decisao, "Acao");
+        var acao = LerDecisaoProp<object>(decisao, "Acao").ToString();
 
-        var acoesValidas = new[] { "mover_bola", "ocupar_espaco", "marcar" };
+        var acoesValidas = new[] { "MoverBola", "OcuparEspaco", "Marcar" };
         Assert.Contains(acao, acoesValidas);
     }
 
@@ -163,12 +155,66 @@ public class PlaceholderDecisionSystemTests
         {
             var r = new RandomEngine(300 + i);
             var decisao = Decidir(contexto, r);
-            acoes.Add(LerDecisaoProp<string>(decisao, "Acao"));
+            acoes.Add(LerDecisaoProp<object>(decisao, "Acao").ToString());
         }
 
-        Assert.Contains("mover_bola", acoes);
-        Assert.Contains("ocupar_espaco", acoes);
-        Assert.Contains("marcar", acoes);
+        Assert.Contains("MoverBola", acoes);
+        Assert.Contains("OcuparEspaco", acoes);
+        Assert.Contains("Marcar", acoes);
+    }
+
+    // ---------------------------------------------------------------
+    // Bug 8: Mandante sempre ataca para X=100, independente da posição
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void Decidir_MandanteAlemDoMeioCampo_AindaAtacaGolAdversario()
+    {
+        // Mandante no campo ofensivo (X=70) — não deve atacar próprio gol
+        var contexto = CriarContexto(
+            bolaPropriaPosse: true,
+            posX: 70.0, posY: 50.0,
+            isMandante: true);
+
+        var random = new RandomEngine(42);
+
+        for (int i = 0; i < 50; i++)
+        {
+            var r = new RandomEngine(1000 + i);
+            var decisao = Decidir(contexto, r);
+            var alvoX = LerDecisaoProp<double>(decisao, "AlvoX");
+
+            // Alvo deve estar no lado do campo adversário (X >= 50)
+            // Conduzir aponta diretamente para X=100, Passe e OcuparEspaco
+            // calculam fração em direção ao gol adversário
+            Assert.True(alvoX >= 50,
+                $"Mandante em X=70 deveria atacar para X >= 50, mas alvoX={alvoX}.");
+        }
+    }
+
+    [Fact]
+    public void Decidir_VisitanteNoCampoDefensivo_AindaAtacaGolAdversario()
+    {
+        // Visitante no seu próprio campo (X=30) — deve atacar X=0 (gol mandante)
+        // No 1º tempo, visitante ataca para a esquerda (atacaDireita=false)
+        var contexto = CriarContexto(
+            bolaPropriaPosse: true,
+            posX: 30.0, posY: 50.0,
+            isMandante: false,
+            atacaDireita: false);
+
+        var random = new RandomEngine(42);
+
+        for (int i = 0; i < 50; i++)
+        {
+            var r = new RandomEngine(2000 + i);
+            var decisao = Decidir(contexto, r);
+            var alvoX = LerDecisaoProp<double>(decisao, "AlvoX");
+
+            // Visitante ataca para X=0 (gol mandante)
+            Assert.True(alvoX <= 50,
+                $"Visitante em X=30 deveria atacar para X <= 50, mas alvoX={alvoX}.");
+        }
     }
 
     // ---------------------------------------------------------------
@@ -223,7 +269,9 @@ public class PlaceholderDecisionSystemTests
         int adversariosProximos = 1,
         double posX = 50.0,
         double posY = 34.0,
-        int fadigaAtual = 0)
+        int fadigaAtual = 0,
+        bool isMandante = false,
+        bool atacaDireita = true)
     {
         return new PerceptionContext(
             distanciaBola,
@@ -235,6 +283,8 @@ public class PlaceholderDecisionSystemTests
             bolaPropriaPosse,
             posX,
             posY,
-            fadigaAtual);
+            fadigaAtual,
+            isMandante,
+            atacaDireita);
     }
 }

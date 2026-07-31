@@ -14,7 +14,7 @@
 | Decisão | Escolha |
 |---|---|
 | Linguagem/runtime | C# / .NET 8 (LTS) |
-| Renderização 2D | **Em aberto** (Godot/MonoGame/raylib-cs — ver ADR-002) |
+| Renderização 2D | MonoGame (ver ADR-002) |
 | Modo texto | Console/terminal, projeto próprio, sem dependência de motor gráfico |
 | Persistência | JSON versionado (`System.Text.Json`), um save = snapshot da Temporada |
 | Dados de mundo | JSON (CSV como possível formato adicional — em aberto) |
@@ -42,7 +42,7 @@
    ┌────────────▼────────────┐              ┌─────────────▼──────────────┐
    │      Presentation        │              │        Persistence          │
    │  Text (console)          │              │  Save/Load JSON versionado  │
-   │  TwoD (motor a definir)  │              │  (Season + Competitions +   │
+       │  TwoD (MonoGame)         │              │  (Season + Competitions +   │
    │  Debug view              │              │   Standings + Stats +       │
    │  — só leem via EventBus  │              │   Elencos + TeamIdentity +  │
    │    e contratos read-only │              │   Escalações; NUNCA         │

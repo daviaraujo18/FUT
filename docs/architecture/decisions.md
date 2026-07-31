@@ -44,12 +44,15 @@ Registro de ADRs (Architecture Decision Records). Cada decisão relevante da arq
 
 ## ADR-002 — Motor/biblioteca de renderização 2D
 
-- **Data**: 2026-07-21
-- **Status**: **DECISÃO EM ABERTO** (proposital)
+- **Data**: 2026-07-21 (decisão registrada em 2026-07-30)
+- **Status**: **aceita**
 - **Contexto**: NFR-06/07 exigem que a camada de apresentação seja trocável sem tocar a Match Engine. A Match Engine deve ser 100% headless (biblioteca pura, sem dependência de nenhum motor gráfico); a apresentação 2D é uma camada consumidora de eventos via contrato/EventBus.
-- **Decisão**: Ainda não escolher a biblioteca/motor 2D exata. Candidatos identificados para avaliação futura pelo `project-planner`/`sprint-planner` no momento de detalhar o marco de apresentação: **Godot (via C# / GodotSharp)**, **MonoGame**, **raylib-cs**. Critérios de decisão a aplicar nessa avaliação futura: facilidade de rodar a Match Engine como biblioteca externa referenciada (headless), suporte a modo texto simultâneo sem duplicar lógica, curva de aprendizado, e maturidade de output 2D top-down simples (campo, jogadores, bola — não é jogo 3D nem precisa de física de motor gráfico, já que toda física de jogo vem da própria Match Engine).
-- **Consequências**: `Presentation.TwoD` é um projeto isolado; qualquer motor escolhido depende apenas dos contratos de eventos/estado expostos pela Match Engine (ver `integration.md`), nunca o contrário. Adiar essa escolha não bloqueia o restante da arquitetura.
-- **Alternativas consideradas**: Nenhuma descartada ainda — todas seguem candidatas até avaliação dedicada.
+- **Decisão**: **MonoGame**. Biblioteca .NET pura (sem runtime externo como Godot), referenciável como DLL sem processo separado — alinha com a arquitetura headless-first da Match Engine. Mais leve que Godot para 2D top-down simples (campo, jogadores, bola — sem física 3D). API madura e estável para o escopo do MVP. Suporte cross-platform nativo via .NET.
+- **Consequências**: `Presentation.TwoD` é um projeto isolado que referencia MonoGame e consome apenas contratos de eventos/estado expostos pela Match Engine (ver `integration.md`), nunca o contrário. A Match Engine permanece 100% headless. A Sprint 11 deixa de ser bloqueada estruturalmente; a decisão resolve ADR-002 e libera o Épico 7 para planejamento completo.
+- **Alternativas consideradas**:
+  - **Godot (via GodotSharp/C#)** — Descartada. Exige runtime do Godot e processo separado para executar a cena, o que adiciona complexidade desnecessária para referenciar a Match Engine como biblioteca headless. Godot é mais adequado para jogos completos autocontidos, não para uma camada de visualização plugável sobre uma engine de simulação headless.
+  - **raylib-cs** — Descartada. Binding C# sobre a biblioteca C raylib. Embora leve, tem ecossistema menor, documentação menos madura para .NET, e menos exemplos de consumo como DLL referenciada a partir de outro projeto .NET.
+  - **MonoGame** — **Escolhida**. Biblioteca .NET pura, sem runtime externo. Pode ser referenciada como DLL diretamente da solution. Comunidade madura, suporte cross-platform nativo via .NET. Perfeita para o escopo 2D top-down simples do MVP.
 
 ---
 
@@ -124,7 +127,6 @@ Registro de ADRs (Architecture Decision Records). Cada decisão relevante da arq
 
 ## Decisões pendentes conhecidas (fora do escopo desta sessão)
 
-- Escolha final da biblioteca/motor 2D (ADR-002, em aberto).
 - Confirmação de suporte a CSV como formato de dado adicional (ADR-004, em aberto).
 - Ativação de fato do paralelismo de rodada vs. manter sequencial (ADR-005 — depende de benchmark).
 - Estrutura exata de pastas de save no sistema de arquivos do usuário (detalhe de implementação, não arquitetural).

@@ -126,7 +126,7 @@ Convenção: cada sistema documenta **Responsabilidade**, **Entradas**, **Saída
 
 ## Presentation (Text e TwoD)
 
-**Responsabilidade**: Renderizar a partida (assistida) e telas de fluxo (Draft, Team Setup, Classificação etc.) em dois modos plugáveis e mutuamente independentes: **Texto** (log narrativo em console) e **2D** (visualização gráfica — motor a definir, ADR-002). Suporta velocidades 1x/2x/4x/8x (RF-16). Nenhum dos dois modos contém lógica de simulação — apenas leem eventos e estado read-only.
+**Responsabilidade**: Renderizar a partida (assistida) e telas de fluxo (Draft, Team Setup, Classificação etc.) em dois modos plugáveis e mutuamente independentes: **Texto** (log narrativo em console) e **2D** (visualização gráfica via MonoGame — ver ADR-002). Suporta velocidades 1x/2x/4x/8x (RF-16). Nenhum dos dois modos contém lógica de simulação — apenas leem eventos e estado read-only.
 
 **Entradas**: Eventos publicados pela Match Engine no Event Bus; estado read-only de `Season`/`Competition System`/`Stats` para telas fora de partida.
 

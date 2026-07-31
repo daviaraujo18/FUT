@@ -477,7 +477,8 @@ public class PerceptionSystemTests
             bolaEstaPropriaPosse: true,
             posX: 30.0,
             posY: 40.0,
-            fadigaAtual: 25);
+            fadigaAtual: 25,
+            isMandante: true);
 
         var ctx2 = new PerceptionContext(
             distanciaBola: 5.0,
@@ -489,7 +490,8 @@ public class PerceptionSystemTests
             bolaEstaPropriaPosse: true,
             posX: 30.0,
             posY: 40.0,
-            fadigaAtual: 25);
+            fadigaAtual: 25,
+            isMandante: true);
 
         Assert.Equal(ctx1, ctx2);
     }

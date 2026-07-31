@@ -1,12 +1,13 @@
 using FutSimulator.Core;
 using FutSimulator.Season;
+using FutSimulator.World;
 
 namespace FutSimulator.MatchEngine;
 
 /// <summary>
 /// Implementação pública da fachada <see cref="IMatchEngine"/>.
 /// Toda a complexidade interna (MatchState, Perception, Movement, Ball,
-/// Rules, PlaceholderDecision) fica invisível para quem chama.
+/// Rules, Utility AI) fica invisível para quem chama.
 /// </summary>
 public sealed class MatchEngineService : IMatchEngine
 {
@@ -20,7 +21,9 @@ public sealed class MatchEngineService : IMatchEngine
         Formacao formacaoMandante,
         Formacao formacaoVisitante,
         IRandomEngine matchEngine,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        KnockoutRules? knockoutRules = null,
+        bool modoDebug = false)
     {
         var controller = new MatchController();
         return controller.Executar(
@@ -28,6 +31,9 @@ public sealed class MatchEngineService : IMatchEngine
             formacaoMandante,
             formacaoVisitante,
             matchEngine,
-            eventBus);
+            eventBus,
+            knockoutRules,
+            atributosProvider: null,
+            modoDebug);
     }
 }

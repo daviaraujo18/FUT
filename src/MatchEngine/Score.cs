@@ -10,6 +10,10 @@ public readonly record struct Score
 
     public Score(int mandante, int visitante)
     {
+        if (mandante < 0)
+            throw new ArgumentOutOfRangeException(nameof(mandante), "Placar mandante não pode ser negativo.");
+        if (visitante < 0)
+            throw new ArgumentOutOfRangeException(nameof(visitante), "Placar visitante não pode ser negativo.");
         Mandante = mandante;
         Visitante = visitante;
     }

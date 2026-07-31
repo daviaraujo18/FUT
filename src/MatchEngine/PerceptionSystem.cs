@@ -43,16 +43,20 @@ internal sealed class PerceptionSystem
 
         bool isMandante = indiceJogador <= 10;
 
-        // --- Distância ao gol adversário ---
-        double golAdversarioX = isMandante ? GolVisitanteX : GolMandanteX;
-        double golAdversarioY = isMandante ? GolVisitanteY : GolMandanteY;
+        // Direção de ataque: mandante ataca direita (X=100) no 1ºT, esquerda (X=0) no 2ºT;
+        // visitante ataca esquerda no 1ºT, direita no 2ºT.
+        bool atacaDireita = isMandante == snapshot.Relogio.PrimeiroTempo;
+
+        // --- Distância ao gol adversário (oponente) ---
+        double golAdversarioX = atacaDireita ? GolVisitanteX : GolMandanteX;
+        double golAdversarioY = atacaDireita ? GolVisitanteY : GolMandanteY;
         double dxGolAdv = golAdversarioX - jogador.X;
         double dyGolAdv = golAdversarioY - jogador.Y;
         double distanciaGolAdversario = Math.Sqrt(dxGolAdv * dxGolAdv + dyGolAdv * dyGolAdv);
 
         // --- Distância ao próprio gol ---
-        double golProprioX = isMandante ? GolMandanteX : GolVisitanteX;
-        double golProprioY = isMandante ? GolMandanteY : GolVisitanteY;
+        double golProprioX = atacaDireita ? GolMandanteX : GolVisitanteX;
+        double golProprioY = atacaDireita ? GolMandanteY : GolVisitanteY;
         double dxGolPro = golProprioX - jogador.X;
         double dyGolPro = golProprioY - jogador.Y;
         double distanciaGolProprio = Math.Sqrt(dxGolPro * dxGolPro + dyGolPro * dyGolPro);
@@ -67,6 +71,8 @@ internal sealed class PerceptionSystem
                 continue;
 
             var outro = snapshot.Jogadores[i];
+            if (!outro.EmCampo || outro.Suspenso)
+                continue;
             double ddx = outro.X - jogador.X;
             double ddy = outro.Y - jogador.Y;
             double dist = Math.Sqrt(ddx * ddx + ddy * ddy);
@@ -96,6 +102,8 @@ internal sealed class PerceptionSystem
             bolaEstaPropriaPosse,
             jogador.X,
             jogador.Y,
-            jogador.Fadiga);
+            jogador.Fadiga,
+            isMandante: isMandante,
+            atacaDireita: atacaDireita);
     }
 }

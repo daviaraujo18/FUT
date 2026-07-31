@@ -8,7 +8,7 @@
 
 O Fut Simulator e um simulador de temporada de futebol single-player offline. O MVP cobre o loop macro completo: carregar dados externos, montar elenco por Draft, configurar equipe, simular toda a temporada (Brasileirao + Copa do Brasil + Libertadores) com uma unica Match Engine deterministica, e apresentar estatisticas finais.
 
-O plano esta estruturado em 11 sprints de ~2 semanas cada, organizadas em 6 epicos que mapeiam os 7 marcos oficiais do roadmap (vision.md secao 7). A Sprint 11 (renderizacao 2D) tem bloqueio explicito no ADR-002 em aberto e nao pode iniciar ate que aquela decisao seja tomada.
+O plano esta estruturado em 11 sprints de ~2 semanas cada, organizadas em 6 epicos que mapeiam os 7 marcos oficiais do roadmap (vision.md secao 7). A Sprint 11 (renderizacao 2D) estava bloqueada pelo ADR-002, resolvido em 2026-07-30 com escolha de MonoGame.
 
 A stack e C#/.NET 8. Toda a comunicacao entre modulos e via Event Bus in-process (ADR-007). Aleatoriedade exclusivamente via `RandomEngine` central (ADR-006). Persistencia em JSON versionado (ADR-003). Testes com xUnit, incluindo suite de replay deterministico (ADR-008).
 
@@ -45,7 +45,7 @@ gantt
 
     section Epico 7 — Apresentacao
     Sprint 10 - Presentation.Text (modo texto + input do usuario) :s10, after s9, 14d
-    Sprint 11 - Presentation.TwoD (BLOQUEADO ADR-002) :crit, s11, after s10, 14d
+    Sprint 11 - Presentation.TwoD (MonoGame) :s11, after s10, 14d
 ```
 
 ---
@@ -55,16 +55,16 @@ gantt
 | # | Sprint | Epico | Status | Iteracao |
 |---|--------|-------|--------|----------|
 | 1 | Foundation — Core + DataLoader + World | Epico 1 | Concluída | `iteration_1.md` |
-| 2 | Season + Draft System | Epico 2 | Planejada | `iteration_2.md` |
-| 3 | Team Setup (Formacao + Escalacao + TeamIdentity) | Epico 3 | Planejada | `iteration_3.md` |
-| 4 | Match Engine Core (MatchState + tick loop + Rules basicas) | Epico 4 | Planejada | `iteration_4.md` |
-| 5 | Match Engine AI (Utility AI + Probability Engine + Rules completas) | Epico 4 | Planejada | `iteration_5.md` |
+| 2 | Season + Draft System | Epico 2 | Concluída | `iteration_2.md` |
+| 3 | Team Setup (Formacao + Escalacao + TeamIdentity) | Epico 3 | Concluída | `iteration_3.md` |
+| 4 | Match Engine Core (MatchState + tick loop + Rules basicas) | Epico 4 | Concluída | `iteration_4.md` |
+| 5 | Match Engine AI (Utility AI + Probability Engine + Rules completas) | Epico 4 | Concluída | `iteration_5.md` |
 | 6 | Match Engine Integracao (EventBus + Stats + Debug + determinismo) | Epico 4 | Planejada | `iteration_6.md` |
 | 7 | Competition System (calendario + Classificacao + KnockoutRules) | Epico 5 | Planejada | `iteration_7.md` |
 | 8 | Full Season Loop + Persistence (save/load + end-to-end headless) | Epico 6 | Planejada | `iteration_8.md` |
 | 9 | Estatisticas Finais + Encerramento de Temporada | Epico 6 | Planejada | `iteration_9.md` |
 | 10 | Presentation.Text (modo texto + input do usuario) | Epico 7 | Planejada | `iteration_10.md` |
-| 11 | Presentation.TwoD (BLOQUEADO — ADR-002 em aberto) | Epico 7 | **BLOQUEADA** | `iteration_11.md` |
+| 11 | Presentation.TwoD (MonoGame — ADR-002) | Epico 7 | Planejada | `iteration_11.md` |
 
 ---
 
@@ -139,13 +139,13 @@ gantt
 **Descricao**: Camadas de apresentacao plugaveis, assinantes read-only do EventBus, sem logica de simulacao.
 
 - **Sprint 10**: `Presentation.Text` — log narrativo em console, telas de fluxo (Draft, Team Setup, Classificacao), captura de input do usuario (substituicoes, ajustes taticos via `IMatchCommand`), velocidades 1x/2x/4x/8x no modo texto.
-- **Sprint 11**: `Presentation.TwoD` — visualizacao grafica 2D da partida. **BLOQUEADA pelo ADR-002** (escolha do motor: Godot/MonoGame/raylib-cs em aberto).
+- **Sprint 11**: `Presentation.TwoD` — visualizacao grafica 2D via MonoGame (ADR-002).
 
 **Sprints**: Sprints 10, 11.
 
 **Criterio de saida (Sprint 10)**: Partida assistida em modo texto jogavel ponta-a-ponta; substituicoes e ajustes taticos funcionais; velocidades de reproducao implementadas.
 
-**Criterio de saida (Sprint 11)**: Campo 2D top-down com jogadores, bola e eventos visuais em tempo real. **Nao pode iniciar ate ADR-002 ser resolvido.**
+**Criterio de saida (Sprint 11)**: Campo 2D top-down com jogadores, bola e eventos visuais em tempo real via MonoGame.
 
 ---
 
@@ -334,20 +334,16 @@ gantt
 
 ### Sprint 11 — Presentation.TwoD: Visualizacao Grafica 2D
 
-> **BLOQUEADA — ADR-002 em aberto.**
-
-Esta sprint NAO pode iniciar ate que a decisao de motor/biblioteca 2D seja tomada e registrada em `docs/architecture/decisions.md` (ADR-002). Candidatos: Godot (GodotSharp), MonoGame, raylib-cs.
-
-A decisao precisa ser tomada como sessao dedicada do agente `cto`, avaliando: facilidade de referenciar a Match Engine como biblioteca headless, suporte a modo texto simultaneo sem duplicar logica, curva de aprendizado, e maturidade de output 2D top-down simples (campo, jogadores, bola).
+> **ADR-002 resolvido em 2026-07-30.** Motor escolhido: MonoGame.
 
 - **Goal**: Partida assistida com visualizacao grafica 2D (campo top-down, jogadores, bola, placar, eventos) rodando com a mesma Match Engine headless.
-- **Escopo macro** (preliminar, sujeito a revisao apos ADR-002):
-  - `Presentation.TwoD`: assinante read-only do EventBus; renderizacao grafica 2D de campo, jogadores e bola.
+- **Escopo macro**:
+  - `Presentation.TwoD`: assinante read-only do EventBus; renderizacao grafica 2D de campo, jogadores e bola via MonoGame.
   - Posicoes dos jogadores derivadas de `EventoDePartida` (nunca do MatchState interno).
   - Velocidades 1x / 2x / 4x / 8x (RF-16, NFR-03).
   - Match Engine permanece 100% headless — nenhuma dependencia de motor grafico dentro do projeto `MatchEngine`.
-- **Dependencias**: Sprint 10 (Presentation.Text como referencia de contrato de apresentacao) + **ADR-002 resolvido**.
-- **Estimativa**: 2 semanas (apos decisao ADR-002).
+- **Dependencias**: Sprint 10 (Presentation.Text como referencia de contrato de apresentacao).
+- **Estimativa**: 2 semanas.
 - **RFs cobertos**: RF-16 (modo 2D), RF-17.
 - **NFRs cobertos**: NFR-03, NFR-06, NFR-07.
 
@@ -358,7 +354,7 @@ A decisao precisa ser tomada como sessao dedicada do agente `cto`, avaliando: fa
 | Tema | Decisao |
 |------|---------|
 | Linguagem/runtime | C# / .NET 8 (LTS) — ADR-001 |
-| Renderizacao 2D | **EM ABERTO** — Godot / MonoGame / raylib-cs (ADR-002) |
+| Renderizacao 2D | MonoGame (ADR-002) |
 | Modo texto | Console/terminal, projeto proprio, sem motor grafico |
 | Persistencia | JSON versionado (`System.Text.Json`), um save = snapshot da Temporada — ADR-003 |
 | Dados de mundo | JSON primario; CSV como possivel adicional (em aberto — ADR-004) |
@@ -374,7 +370,7 @@ A decisao precisa ser tomada como sessao dedicada do agente `cto`, avaliando: fa
 
 | # | Risco | Impacto | Mitigacao |
 |---|-------|---------|-----------|
-| R-01 | ADR-002 em aberto bloqueia Sprint 11 indefinidamente | Alto (renderizacao 2D incompleta) | Resolver ADR-002 antes do fim da Sprint 9 para nao atrasar o MVP visual |
+| R-01 | ADR-002 resolvido (MonoGame). Risco residual: curva de aprendizado do MonoGame | Baixo | Sprint 11 dedicada apenas a integracao visual; prototipo isolado antes de integrar |
 | R-02 | Performance da Match Engine nao atinge NFR-01 (rodada ≤5s) | Alto | Benchmark na Sprint 6; paralelismo de rodada (ADR-005) como alavanca de otimizacao |
 | R-03 | Complexidade da Utility AI (22 jogadores × ticks × 10 partidas) | Medio | Sprint 5 dedicada; Utility AI com interface clara para profiling isolado |
 | R-04 | Geracao de calendario complexo (tres torneios, fases diferentes) | Medio | CompetitionConfig declarativo (ADR — RN-20) isola regras; testes de calendario na Sprint 7 |

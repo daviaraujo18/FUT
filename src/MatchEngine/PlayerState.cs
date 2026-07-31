@@ -9,13 +9,19 @@ namespace FutSimulator.MatchEngine;
 public readonly record struct PlayerState
 {
     public JogadorId Id { get; }
-    public double X { get; }
-    public double Y { get; }
-    public double Velocidade { get; }
-    public double Direcao { get; } // ângulo em radianos
-    public int Fadiga { get; } // 0 = descansado, 100 = exausto
-    public bool EmCampo { get; }
-    public bool Suspenso { get; }
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double Velocidade { get; init; }
+    public double Direcao { get; init; } // ângulo em radianos
+    public int Fadiga { get; init; } // 0 = descansado, 100 = exausto
+    public bool EmCampo { get; init; }
+    public bool Suspenso { get; init; }
+
+    /// <summary>
+    /// Indica se o jogador já recebeu cartão amarelo na partida atual.
+    /// <c>false</c> por padrão.
+    /// </summary>
+    public bool CartaoAmarelo { get; init; }
 
     public PlayerState(
         JogadorId id,

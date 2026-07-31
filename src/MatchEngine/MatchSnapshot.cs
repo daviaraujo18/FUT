@@ -30,7 +30,9 @@ public readonly record struct MatchSnapshot
         Possession posse)
     {
         Bola = bola;
-        Jogadores = jogadores;
+        // Cópia defensiva (B-17): cria um array novo para que mutações
+        // no MatchState não afetem snapshots já criados
+        Jogadores = jogadores is PlayerState[] arr ? (PlayerState[])arr.Clone() : jogadores.ToArray();
         Placar = placar;
         Relogio = relogio;
         Posse = posse;

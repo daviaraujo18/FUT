@@ -108,4 +108,60 @@ public class ClockTests
 
         Assert.Equal(c1, c2);
     }
+
+    // ---------------------------------------------------------------
+    // N-04: TempoRealSegundos acumula sem reset no intervalo
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void AvancarTick_TempoRealSegundos_NuncaResetaNoIntervalo()
+    {
+        // Avança até o fim do 1º tempo + acréscimos
+        var clock = new Clock(5400, 0, 0, primeiroTempo: true);
+        clock = clock.AvancarTick(2700); // vai para 2700 (fim do 1º tempo, início do 2º)
+
+        // TempoDecorridoSegundos resetou para 2700 no intervalo
+        Assert.Equal(2700, clock.TempoDecorridoSegundos);
+
+        // TempoRealSegundos NÃO deve ter resetado — acumulou todos os ticks
+        Assert.Equal(2700, clock.TempoRealSegundos);
+    }
+
+    [Fact]
+    public void AvancarTick_TempoRealSegundos_IncluiAcrescimos()
+    {
+        var clock = new Clock(5400, 0, 120, primeiroTempo: true); // 120s de acréscimos
+        clock = clock.AvancarTick(2820); // 0+2820 = 2820 >= 2700+120 → transição
+
+        // TempoDecorridoSegundos resetou para 2700
+        Assert.Equal(2700, clock.TempoDecorridoSegundos);
+
+        // TempoRealSegundos NÃO resetou: 2820
+        Assert.Equal(2820, clock.TempoRealSegundos);
+    }
+
+    [Fact]
+    public void AvancarTick_TempoRealSegundos_PartidaCompleta()
+    {
+        var clock = new Clock(5400, 0, 0, primeiroTempo: true);
+        clock = clock.AvancarTick(2700); // fim 1º tempo, início 2º
+        clock = clock.AvancarTick(2700); // fim 2º tempo (encerrada)
+
+        // TempoRealSegundos: 2700 + 2700 = 5400
+        Assert.Equal(5400, clock.TempoRealSegundos);
+        Assert.Equal(5400, clock.TempoDecorridoSegundos);
+        Assert.True(clock.PartidaEncerrada);
+    }
+
+    [Fact]
+    public void AvancarTick_TempoRealSegundos_NaoResetaQuandoAcrescimosUsados()
+    {
+        // 1º tempo com 120s de acréscimos → max = 2700+120 = 2820
+        var clock = new Clock(5400, 0, 120, primeiroTempo: true);
+        // Avança 2820 ticks de uma vez, cruzando a transição
+        clock = clock.AvancarTick(2820);
+        // TempoDecorridoSegundos resetou para 2700, mas TempoRealSegundos NÃO
+        Assert.Equal(2700, clock.TempoDecorridoSegundos);
+        Assert.Equal(2820, clock.TempoRealSegundos);
+    }
 }

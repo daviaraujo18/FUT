@@ -41,6 +41,19 @@ public readonly record struct PerceptionContext
     /// <summary>Nível de fadiga atual do jogador (0-100).</summary>
     public int FadigaAtual { get; }
 
+    /// <summary>
+    /// Indica se o jogador pertence ao clube mandante (true) ou visitante (false).
+    /// </summary>
+    public bool IsMandante { get; }
+
+    /// <summary>
+    /// Indica se o jogador está atacando para a direita (X crescente, gol em X=100).
+    /// Derivado do tempo da partida: mandante ataca direita no 1ºT, esquerda no 2ºT;
+    /// visitante ataca esquerda no 1ºT, direita no 2ºT.
+    /// Usado pelo sistema de decisão para determinar direção de ataque correta.
+    /// </summary>
+    public bool AtacaDireita { get; }
+
     public PerceptionContext(
         double distanciaBola,
         double direcaoBola,
@@ -51,7 +64,9 @@ public readonly record struct PerceptionContext
         bool bolaEstaPropriaPosse,
         double posX,
         double posY,
-        int fadigaAtual)
+        int fadigaAtual,
+        bool isMandante = false,
+        bool atacaDireita = true)
     {
         DistanciaBola = distanciaBola;
         DirecaoBola = direcaoBola;
@@ -63,5 +78,7 @@ public readonly record struct PerceptionContext
         PosX = posX;
         PosY = posY;
         FadigaAtual = fadigaAtual;
+        IsMandante = isMandante;
+        AtacaDireita = atacaDireita;
     }
 }

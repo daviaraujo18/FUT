@@ -310,6 +310,51 @@ public class MatchStateTests
     }
 
     // ---------------------------------------------------------------
+    // N-05: Jogadores de posições laterais/pontas devem ficar dentro de Y=0-68
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void Criar_TodosJogadores_DevemTerYDentroDoLimite68()
+    {
+        var (request, formM, formV, random) = CriarSetupBasico("4-4-2");
+        var state = CriarMatchState(request, formM, formV, random);
+        var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+
+        for (int i = 0; i < 22; i++)
+        {
+            Assert.InRange(jogadores[i].Y, 0.0, 68.0);
+        }
+    }
+
+    [Fact]
+    public void Criar_LateralEsquerdo_DeveTerYDentroDoLimite68()
+    {
+        // 4-4-2: LateralEsquerdo é o 5º slot (índice 4 no mandante, 15 no visitante)
+        var (request, formM, formV, random) = CriarSetupBasico("4-4-2");
+        var state = CriarMatchState(request, formM, formV, random);
+        var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+
+        // LateralEsquerdo mandante (índice 4) e visitante (índice 15)
+        Assert.InRange(jogadores[4].Y, 0.0, 68.0);
+        Assert.InRange(jogadores[15].Y, 0.0, 68.0);
+    }
+
+    [Fact]
+    public void Criar_EmFormacao433_PontaEsquerdaDeveTerYDentroDoLimite68()
+    {
+        // 4-3-3: inclui PontaEsquerda (slot analysis manual para verificar)
+        var (request, formM, formV, random) = CriarSetupBasico("4-3-3");
+        var state = CriarMatchState(request, formM, formV, random);
+        var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+
+        // Todos os jogadores em qualquer formação devem estar em Y 0-68
+        for (int i = 0; i < 22; i++)
+        {
+            Assert.InRange(jogadores[i].Y, 0.0, 68.0);
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Encapsulamento — reflexão
     // ---------------------------------------------------------------
 

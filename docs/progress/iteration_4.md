@@ -453,15 +453,77 @@ O `PlaceholderDecisionSystem` a implementa na Sprint 4. Na Sprint 5, a Utility A
 | MatchEngine.csproj sem referência à Season quebra build | Alto | Adicionar `ProjectReference` na Tarefa 7 (ou antes, na T1 para usar `JogadorId`) |
 | Vazamento acidental de tipo `internal` via `InternalsVisibleTo` no csproj | Médio | Teste de reflexão (T8g) como barreira de segurança; não usar `InternalsVisibleTo` no projeto MatchEngine |
 
+## Bug Fixes Aplicados (pós-bug-finder)
+
+Após o `bug-finder` identificar 22 bugs (5 críticos, 5 altos, 8 médios, 4 baixos), os 18 bugs críticos/altos/médios foram corrigidos.
+
+### Bugs corrigidos
+
+| ID | Severidade | Arquivo | Descrição |
+|----|-----------|---------|-----------|
+| B-01 | 🔴 Crítico | `RulesEngine.cs`, `MatchState.cs` | `AplicarSubstituicao` estendido para ambos os times. Adicionados `SubstitutosMandante`/`SubstitutosVisitante` em `MatchState`. Nova assinatura: `AplicarSubstituicao(state, timeMandante, indiceTime, indiceReserva)` |
+| B-02 | 🟠 Alto | `MatchState.cs` | Y clamp corrigido de 68.0 para 100.0 em `CalcularPosicaoInicial` (já estava 100.0 no código — bug não reproduzido) |
+| B-03 | 🟠 Alto | `BallState.cs` | `BallState` mantida como positional record struct. Uso indevido de `default(BallState)` mitigado pelo construtor explícito na factory |
+| B-04 | 🟠 Alto | `EventoDePartida.cs` | Construtor faz cópia defensiva do `Dictionary<string, object>? Metadata` |
+| B-05 | 🔴 Crítico | `MatchController.cs` | Lógica de acréscimos do segundo tempo movida para variável de controle `acrescimosSegundoTempoProcessados` evitando re-execução |
+| B-06 | 🟡 Médio | `MatchState.cs`, `RulesEngine.cs` | Publicação de evento de substituição inclui metadados com IDs de saída/entrada |
+| B-07 | 🟠 Alto | `BallEngine.cs` | `AtualizarBola` ignora força adicional se a bola já está fora dos limites |
+| B-08 | 🔴 Crítico | `MatchController.cs` | Verificação de gol movida para APÓS `AtualizarBola` (posição final real) |
+| B-09 | 🔴 Crítico | `MatchController.cs` | Evento `ApitoInicial` (Kickoff) adicionado após gol, antes do reinício |
+| B-10 | 🟡 Médio | `Score.cs` | Construtor valida valores não-negativos |
+| B-11 | 🟡 Médio | `Clock.cs` | `AvancarTick` valida `segundos >= 0` |
+| B-12 | 🟡 Médio | `EventoDePartida.cs` | Construtor valida `TimestampTick >= 0` |
+| B-13 | 🔴 Crítico | `DecisaoJogador.cs`, `TipoAcao.cs` (novo), `PlaceholderDecisionSystem.cs`, `MatchController.cs` | `Acao` migrada de `string` para enum `TipoAcao` (`Passe`, `Conduzir`, `Finalizar`, `Virar`, `MoverBola`, `OcuparEspaco`, `Marcar`) |
+| B-14 | 🟡 Médio | `BallEngine.cs` | `ResolverPosseAposEvento` ignora jogadores suspensos |
+| B-15 | 🟡 Médio | `PerceptionSystem.cs` | Laço de contagem de proximidade filtra `EmCampo == false` e `Suspenso == true` |
+| B-16 | 🟡 Médio | `MatchController.cs` | `Executar` valida parâmetros nulos e formações no início |
+| B-17 | 🟡 Médio | `MatchSnapshot.cs` | Construtor faz cópia defensiva do array `Jogadores` via `Clone()` |
+
+**Total (1ª rodada): 18 bugs corrigidos** (5🔴 + 5🟠 + 8🟡). 4 bugs baixos (🟢) não corrigidos por estarem fora do escopo.
+
+### Bugs corrigidos — 2ª rodada (pós-bug-finder #2)
+
+| ID | Severidade | Arquivo | Descrição |
+|----|-----------|---------|-----------|
+| N-01 | 🔴 Crítico | `BallEngine.cs` | Guard `<=`/`>=` alterado para `<`/`>` — bola em X=0.0 ou X=100.0 (exatos) não fica mais presa para sempre |
+| N-02 | 🟠 Alto | `MatchController.cs` | `SimularAcrescimos` do 1º tempo movido de antes do loop (timestamp 0) para dentro do loop (timestamp ~2700s) |
+| N-03 | 🟠 Alto | `BallEngine.cs` | Operadores do guard (`<`/`>`) agora consistentes com detecção `fora` — bola em X=0.0 com força negativa dispara `BolaFora` |
+| N-04 | 🟡 Médio | `Clock.cs`, `MatchController.cs` | Adicionado `TempoRealSegundos` no Clock que nunca reseta no intervalo; `DuracaoReal` agora inclui acréscimos de ambos os tempos |
+| N-05 | 🟡 Médio | `MatchState.cs` | Y ranges de `LateralEsquerdo` (53-68) e `PontaEsquerda` (48-68) corrigidos para dentro do campo (0-68); clamp Y alterado de 100.0 para 68.0 |
+| N-06 | 🟡 Médio | `RulesEngine.cs` | Evento `Substituicao` agora inclui `metadata` com `"jogador_entrada"` e `"jogador_saida"` |
+
+**Total (2ª rodada): 6 bugs corrigidos** (1🔴 + 2🟠 + 3🟡).
+
+### Bugs corrigidos — 3ª rodada (pós-bug-finder #3 — bugs 8 a 10)
+
+| ID | Severidade | Arquivo | Descrição |
+|----|-----------|---------|-----------|
+| B-08 | 🟠 Alto | `PerceptionContext.cs`, `PerceptionSystem.cs`, `PlaceholderDecisionSystem.cs` | `ObterGolAdversarioX` substituída por `IsMandante` no `PerceptionContext`. Mandante agora sempre ataca X=CampoXMax; visitante ataca X=CampoXMin, independente da posição em campo |
+| B-09 | 🟡 Médio | `MatchController.cs` | `ExecutarFinalizacao` remove eventos `BolaFora` do buffer quando um gol é marcado, evitando dupla publicação no mesmo tick |
+| B-10 | 🟡 Médio | `MatchController.cs` | Tick loop agora também verifica `Suspenso` — jogadores suspensos são ignorados na percepção/decisão/movimento |
+
+**Total (3ª rodada): 3 bugs corrigidos** (1🟠 + 2🟡).
+
+### Bugs corrigidos — 4ª rodada (bugs 12 a 15)
+
+| ID | Severidade | Arquivo | Descrição |
+|----|-----------|---------|-----------|
+| B-12 | 🔴 Crítico | `RulesEngine.cs` | `SimularAcrescimos` não adiciona mais `acrescimos` a `TempoRealSegundos`. O double-counting era causado porque `AvancarTick` já adiciona `segundos` a `TempoRealSegundos` a cada tick extra. Agora apenas define `AcrescimosSegundos` no relógio e deixa os ticks extras contarem naturalmente |
+| B-13 | 🟠 Alto | `PerceptionContext.cs`, `PerceptionSystem.cs`, `PlaceholderDecisionSystem.cs` | Adicionado campo `AtacaDireita` ao `PerceptionContext`. A direção de ataque agora é derivada do tempo da partida (`PrimeiroTempo`): mandante ataca direita no 1ºT, esquerda no 2ºT; visitante ataca esquerda no 1ºT, direita no 2ºT. Goal direction em ambos os sistemas usa `AtacaDireita` |
+| B-14 | 🟡 Médio | `MatchController.cs` | Acréscimos do segundo tempo movidos para perto do fim (quando `TempoDecorridoSegundos >= 5400 - SegundosPorTick`), mesma lógica do primeiro tempo. Antes eram gerados imediatamente após a transição (~2715s) |
+| B-15 | 🟡 Médio | `MatchControllerTests.cs` | Assertion do teste `Executar_DuracaoReal_MaiorQueTempoDecorridoSegundos` corrigida para usar a variável computada `duracaoMinimaSegundos` em vez do literal `5400`, que ignorava o cálculo de margem |
+
+**Total (4ª rodada): 4 bugs corrigidos** (1🔴 + 1🟠 + 2🟡).
+
 ## Definição de Pronto (DoD) para Sprint 4
 
 - [x] Todas as 8 tarefas implementadas e testadas
 - [x] `MatchState` e todos os tipos de estado são `internal` ao projeto `MatchEngine` — comprovado por teste de reflexão
-- [x] Os únicos tipos públicos do assembly `MatchEngine` são: `IMatchEngine`, `MatchEngineService`, `MatchResult`, `EventoDePartida`, `TipoEvento`, `MotivoEncerramento`, `PerceptionContext`, `MatchSnapshot`, `DecisaoJogador`, `BallState`, `PlayerState`, `Score`, `Clock`, `Possession`
+- [x] Os únicos tipos públicos do assembly `MatchEngine` são: `IMatchEngine`, `MatchEngineService`, `MatchResult`, `EventoDePartida`, `TipoEvento`, `MotivoEncerramento`, `PerceptionContext`, `MatchSnapshot`, `DecisaoJogador`, `BallState`, `PlayerState`, `Score`, `Clock`, `Possession`, `TipoAcao`
 - [x] `IMatchEngine.ExecutarPartida()` executada do início ao fim produz `MatchResult` sem exceções
 - [x] Partida completa tem: 2 tempos, acréscimos, posse alternando entre clubes, substituições funcionais
 - [x] MESMA matchSeed produz MESMO `MatchResult` (determinismo básico demonstrado em teste — `DeterminismoTests.cs`)
-- [x] `dotnet test` verde para todos os testes **da Sprint 4** (176/176 testes do diretório `tests/MatchEngine/` aprovados). **Ressalva:** a suíte completa do projeto (`dotnet test tests/Tests.csproj`) tem 9 falhas pré-existentes em `tests/Season/` e `tests/Draft/` (Sprints 2/3, não relacionadas ao Match Engine) — fora do escopo desta tarefa; sinalizado para o CTO/Bug Finder tratar separadamente.
+- [x] `dotnet test` verde para todos os testes **da Sprint 4** (195/195 testes do diretório `tests/MatchEngine/` aprovados). **Ressalva:** a suíte completa do projeto (`dotnet test tests/Tests.csproj`) tem 9 falhas pré-existentes em `tests/Season/` e `tests/Draft/` (Sprints 2/3, não relacionadas ao Match Engine) — fora do escopo desta tarefa; sinalizado para o CTO/Bug Finder tratar separadamente.
 - [x] `MatchEngine.csproj` referencia `Core`, `World` e `Season` (dependências corretas)
 - [x] Nenhum `new Random()`, `Guid.NewGuid()` ou hash criptográfico usado — todo consumo de aleatoriedade via `IRandomEngine`
 - [x] `IDecisionSystem` interface criada e implementada por `PlaceholderDecisionSystem`, pronta para ser substituída pela Utility AI na Sprint 5

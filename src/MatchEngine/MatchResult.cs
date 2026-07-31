@@ -30,6 +30,20 @@ public readonly record struct MatchResult
     public TimeSpan DuracaoReal { get; }
 
     /// <summary>
+    /// Placar da disputa de pênaltis (ex.: <c>"3x2"</c>) para partidas decididas
+    /// nos pênaltis. <c>null</c> quando a partida não foi decidida nos pênaltis.
+    /// </summary>
+    public string? PlacarPenaltis { get; }
+
+    /// <summary>
+    /// Mapa tick (timestamp em ms) → lista completa de candidatos avaliados
+    /// pela Utility AI para cada jogador naquele tick (T5.12, RF-28).
+    /// Apenas preenchido quando <c>modoDebug</c> está ativo; <c>null</c> caso
+    /// contrário para não impactar performance (zero overhead fora do debug).
+    /// </summary>
+    public IReadOnlyDictionary<long, List<AcaoCandidata>>? DecisoesCompletas { get; }
+
+    /// <summary>
     /// Construtor que garante a imutabilidade da lista de eventos.
     /// A lista fornecida é convertida para uma <see cref="System.Collections.ObjectModel.ReadOnlyCollection{T}"/>.
     /// </summary>
@@ -38,12 +52,16 @@ public readonly record struct MatchResult
     /// <param name="motivoEncerramento">Motivo de encerramento.</param>
     /// <param name="totalTicksExecutados">Total de ticks executados.</param>
     /// <param name="duracaoReal">Duração real simulada.</param>
+    /// <param name="placarPenaltis">Placar da disputa de pênaltis (opcional).</param>
+    /// <param name="decisoesCompletas">Decisões completas da Utility AI por tick (apenas modo debug).</param>
     public MatchResult(
         Score placarFinal,
         IReadOnlyList<EventoDePartida> eventos,
         MotivoEncerramento motivoEncerramento,
         int totalTicksExecutados,
-        TimeSpan duracaoReal)
+        TimeSpan duracaoReal,
+        string? placarPenaltis = null,
+        IReadOnlyDictionary<long, List<AcaoCandidata>>? decisoesCompletas = null)
     {
         PlacarFinal = placarFinal;
 
@@ -53,5 +71,7 @@ public readonly record struct MatchResult
         MotivoEncerramento = motivoEncerramento;
         TotalTicksExecutados = totalTicksExecutados;
         DuracaoReal = duracaoReal;
+        PlacarPenaltis = placarPenaltis;
+        DecisoesCompletas = decisoesCompletas;
     }
 }

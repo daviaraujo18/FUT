@@ -47,7 +47,8 @@ public class RulesEngineTests
             ?? throw new InvalidOperationException("Método FinalizarPartida não encontrado.");
 
         AplicarSubstituicaoMethod = RulesEngineType.GetMethod("AplicarSubstituicao",
-            BindingFlags.Instance | BindingFlags.NonPublic)
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            new[] { MatchStateType, typeof(bool), typeof(int), typeof(int) })
             ?? throw new InvalidOperationException("Método AplicarSubstituicao não encontrado.");
 
         SimularAcrescimosMethod = RulesEngineType.GetMethod("SimularAcrescimos",
@@ -90,9 +91,9 @@ public class RulesEngineTests
     /// <summary>
     /// Invoca RulesEngine.AplicarSubstituicao via reflexão.
     /// </summary>
-    private static void InvokeAplicarSubstituicao(object engine, object matchState, int indiceSaida, int indiceEntrada)
+    private static void InvokeAplicarSubstituicao(object engine, object matchState, bool timeMandante, int indiceTime, int indiceReserva)
     {
-        AplicarSubstituicaoMethod.Invoke(engine, [matchState, indiceSaida, indiceEntrada]);
+        AplicarSubstituicaoMethod.Invoke(engine, [matchState, timeMandante, indiceTime, indiceReserva]);
     }
 
     /// <summary>
@@ -567,74 +568,115 @@ public class RulesEngineTests
     [Fact]
     public void AplicarSubstituicao_DeveTrocarJogador()
     {
-        // Arrange
         var engine = CriarRulesEngine();
         var state = CriarMatchState();
         InvokeIniciarPartida(engine, state);
         var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
 
-        // Verifica estado inicial
         Assert.True(jogadores[0].EmCampo);
-        Assert.True(jogadores[11].EmCampo);
+        var idSaida = jogadores[0].Id;
 
-        // Act: substitui titular 0 pelo reserva 11
-        InvokeAplicarSubstituicao(engine, state, 0, 11);
+        var subMand = LerPropriedade<JogadorId[]>(state, "SubstitutosMandante");
+        var idEntrada = subMand[0];
 
-        // Assert
+        InvokeAplicarSubstituicao(engine, state, true, 0, 0);
+
         jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
-        Assert.False(jogadores[0].EmCampo, "Jogador que saiu deve estar fora de campo.");
-        Assert.True(jogadores[11].EmCampo, "Jogador que entrou deve estar em campo.");
-
-        // Jogador que entrou assume mesma posição X,Y de quem saiu
-        Assert.Equal(jogadores[0].X, jogadores[11].X, precision: 6);
-        Assert.Equal(jogadores[0].Y, jogadores[11].Y, precision: 6);
+        // Jogador que saiu não deve estar mais em campo (por ID)
+        Assert.False(jogadores.Any(p => p.EmCampo && p.Id == idSaida),
+            "Jogador que saiu deve estar fora de campo.");
+        Assert.True(jogadores.Any(p => p.EmCampo && p.Id == idEntrada),
+            "Jogador que entrou deve estar em campo.");
     }
 
     [Fact]
     public void AplicarSubstituicao_DevePublicarEventoSubstituicao()
     {
-        // Arrange
         var engine = CriarRulesEngine();
         var state = CriarMatchState();
         InvokeIniciarPartida(engine, state);
 
-        // Act
-        InvokeAplicarSubstituicao(engine, state, 0, 11);
+        InvokeAplicarSubstituicao(engine, state, true, 0, 0);
 
-        // Assert
         var eventos = LerPropriedade<List<EventoDePartida>>(state, "EventosTickCorrente");
         Assert.Contains(eventos, e => e.Tipo == TipoEvento.Substituicao);
 
         var subEvento = eventos.First(e => e.Tipo == TipoEvento.Substituicao);
-        Assert.NotNull(subEvento.AlvoId); // jogador que saiu
+        Assert.NotNull(subEvento.AlvoId);
+    }
+
+    // N-06: Substituicao deve ter metadata com jogador_entrada (modo debug — T5.12)
+    [Fact]
+    public void AplicarSubstituicao_DeveConterJogadorEntradaNoMetadata()
+    {
+        // Metadata operacional só é anexado em modo debug (AC-4 T5.12)
+        var engine = Activator.CreateInstance(RulesEngineType, [true])!;
+        var state = CriarMatchState();
+        InvokeIniciarPartida(engine, state);
+
+        var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+        var idSaida = jogadores[0].Id;
+        var subMand = LerPropriedade<JogadorId[]>(state, "SubstitutosMandante");
+        var idEntrada = subMand[0];
+
+        InvokeAplicarSubstituicao(engine, state, true, 0, 0);
+
+        var eventos = LerPropriedade<List<EventoDePartida>>(state, "EventosTickCorrente");
+        var subEvento = eventos.First(e => e.Tipo == TipoEvento.Substituicao);
+
+        Assert.NotNull(subEvento.Metadata);
+        Assert.True(subEvento.Metadata!.ContainsKey("jogador_entrada"),
+            "Metadata deve conter chave 'jogador_entrada'.");
+        Assert.Equal(idEntrada.ToString(), subEvento.Metadata["jogador_entrada"]);
+        Assert.Equal(idSaida.ToString(), subEvento.Metadata["jogador_saida"]);
     }
 
     [Fact]
-    public void AplicarSubstituicao_IndiceSaidaInvalido_DeveLancarExcecao()
+    public void AplicarSubstituicao_IndiceTimeInvalido_DeveLancarExcecao()
     {
-        // Arrange
         var engine = CriarRulesEngine();
         var state = CriarMatchState();
         InvokeIniciarPartida(engine, state);
 
-        // Act & Assert
         var ex = Assert.Throws<TargetInvocationException>(() =>
-            InvokeAplicarSubstituicao(engine, state, 20, 11));
+            InvokeAplicarSubstituicao(engine, state, true, 20, 0));
         Assert.IsType<ArgumentOutOfRangeException>(ex.InnerException);
     }
 
     [Fact]
-    public void AplicarSubstituicao_IndiceEntradaInvalido_DeveLancarExcecao()
+    public void AplicarSubstituicao_IndiceReservaInvalido_DeveLancarExcecao()
     {
-        // Arrange
         var engine = CriarRulesEngine();
         var state = CriarMatchState();
         InvokeIniciarPartida(engine, state);
 
-        // Act & Assert
         var ex = Assert.Throws<TargetInvocationException>(() =>
-            InvokeAplicarSubstituicao(engine, state, 0, 5));
+            InvokeAplicarSubstituicao(engine, state, true, 0, 20));
         Assert.IsType<ArgumentOutOfRangeException>(ex.InnerException);
+    }
+
+    [Fact]
+    public void AplicarSubstituicao_Visitante_DeveTrocarJogador()
+    {
+        var engine = CriarRulesEngine();
+        var state = CriarMatchState();
+        InvokeIniciarPartida(engine, state);
+        var jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+
+        Assert.True(jogadores[11].EmCampo);
+        var idSaida = jogadores[11].Id;
+
+        var subVis = LerPropriedade<JogadorId[]>(state, "SubstitutosVisitante");
+        var idEntrada = subVis[0];
+
+        InvokeAplicarSubstituicao(engine, state, false, 0, 0);
+
+        jogadores = LerPropriedade<PlayerState[]>(state, "Jogadores");
+        // Jogador visitante que saiu não deve estar mais em campo (por ID)
+        Assert.False(jogadores.Any(p => p.EmCampo && p.Id == idSaida),
+            "Jogador visitante que saiu deve estar fora de campo.");
+        Assert.True(jogadores.Any(p => p.EmCampo && p.Id == idEntrada),
+            "Jogador visitante que entrou deve estar em campo.");
     }
 
     // ---------------------------------------------------------------

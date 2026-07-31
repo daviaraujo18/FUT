@@ -189,6 +189,7 @@ public class MatchEngineServiceTests
     /// </summary>
     private static readonly string[] TiposPublicosPermitidos =
     {
+        "FutSimulator.MatchEngine.AcaoCandidata",
         "FutSimulator.MatchEngine.IMatchEngine",
         "FutSimulator.MatchEngine.MatchEngineService",
         "FutSimulator.MatchEngine.MatchResult",
@@ -202,7 +203,8 @@ public class MatchEngineServiceTests
         "FutSimulator.MatchEngine.PlayerState",
         "FutSimulator.MatchEngine.Score",
         "FutSimulator.MatchEngine.Clock",
-        "FutSimulator.MatchEngine.Possession"
+        "FutSimulator.MatchEngine.Possession",
+        "FutSimulator.MatchEngine.TipoAcao"
     };
 
     [Fact]

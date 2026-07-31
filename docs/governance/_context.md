@@ -1,11 +1,11 @@
 # _context.md — Governance
 
-> Gerado em: 2026-07-23 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md (symlink externo) | Palavras: ~623
-> Atualizar quando: estrutura de agentes mudar, nova regra de coordenação, mudança de modo (Pro/Fast)
+> Gerado em: 2026-07-23 | Atualizado em: 2026-07-31 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md (symlink externo), lessons.md | Palavras: ~660
+> Atualizar quando: estrutura de agentes mudar, nova regra de coordenação, mudança de modo (Pro/Fast), nova lição registrada em lessons.md
 
 ## O que esta pasta contém
 
-Regras permanentes de governança do AI Workflow multi-agente. Define limites entre agentes (CTO, Builder, Supervisor), disciplina de chat, controle de modo (Pro/Fast), e o Agent Operating System (AOS) que governa como os agentes pensam, decidem e evoluem o sistema. Os arquivos de rules estão em symlink externo (`.ai-workflow/src/rules/governance/`).
+Regras permanentes de governança do AI Workflow multi-agente e lições aprendidas acumuladas entre sprints. Define limites entre agentes (CTO, Builder, Supervisor), disciplina de chat, controle de modo (Pro/Fast), e o Agent Operating System (AOS) que governa como os agentes pensam, decidem e evoluem o sistema. Os arquivos de rules estão em symlink externo (`.ai-workflow/src/rules/governance/`). `lessons.md` registra lições técnicas extraídas de bugs encontrados/corrigidos, para evitar recorrência.
 
 ## Pontos-chave para agentes
 
@@ -48,6 +48,11 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 - **Decision system**: Option A (Simple), Option B (Balanced), Option C (Scalable).
 - **Guardian mode**: Se complexidade cresce, STOP feature work, propor cleanup arquitetural.
 
+### lessons.md (Lições Aprendidas — Sprints 1-5)
+- **Sprint 2 (Draft/Season)**: IA aleatória do Draft deve operar sobre o conjunto candidato do slot posicional, não sobre o pool global (L1); seed derivation exige identificador de contexto imutável e independente da ordem de execução (L2).
+- **Sprint 3 (Team Setup)**: alocação com constraints deve usar matching bipartido, não greedy (L3); seed precisa de teste de bit pattern, não só estatístico (L4); structs com arrays precisam validação contra `default(T)` (L5); review deve checar uso não-autorizado de `System.Random`/hash (ADR-006, L6).
+- **Gerais/Sprint 4-5**: Bug Finder adversarial é altamente eficaz e obrigatório em domínios com muitas invariantes, especialmente Match Engine (L7); quality reports versionados (v1-v5) rastreiam regressão (L8); `record struct` com campo `Dictionary<string,object>` não tem igualdade por valor — comparar campo a campo em testes de determinismo (L9).
+
 ## Estado atual
 
 - 6 arquivos de rules consolidados e ativos (symlink para `.ai-workflow/src/rules/governance/`).
@@ -55,7 +60,7 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 - Chat discipline: 3 chats independentes, identidade declarada no início.
 - Mode control: Pro mode para decisões, Fast mode para implementação.
 - AOS governa operating modes, cognitive loop, memory hierarchy, iteration engine.
-- ✅ Sprint 2 executada com sucesso dentro da governança (Builder implementou, CTO revisou via Bug Finder).
+- ✅ Sprint 2 e Sprint 5 (Match Engine AI) executadas dentro da governança; 9 lições (L1-L9) consolidadas em `lessons.md` (atualizado 2026-07-30), cobrindo Sprints 1-5.
 
 ## Referências para aprofundamento
 
@@ -65,3 +70,4 @@ Regras permanentes de governança do AI Workflow multi-agente. Define limites en
 - Para **disciplina de chat** → `docs/governance/rules/chat-discipline.md`
 - Para **controle Pro/Fast** → `docs/governance/rules/mode-control.md`
 - Para **operating system dos agentes** → `docs/governance/rules/operating-system.md`
+- Para **lições aprendidas técnicas** → `docs/governance/lessons.md`
