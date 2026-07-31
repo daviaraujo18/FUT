@@ -476,9 +476,12 @@ public class FoulAndCardTests
 
         var random = CriarRandom(42);
 
-        // Posicionar defensor longe da área para aumentar chance de falta
+        // Posicionar defensor longe da própria área (X=50, meio-campo) para que
+        // a atenuação de proximidade da área (RN-04) não suprima a falta —
+        // o jogador 0 é o goleiro por formação e nasce com X~10 (dentro da
+        // própria área), o que tornaria este teste de seed único frágil.
         var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
-        jogadores[0] = jogadores[0] with { /* posição X/Y mantida da criação */ };
+        jogadores[0] = jogadores[0] with { X = 50, Y = 34 };
 
         var menAtacante = new AtributosMentais(50, 50, 50, 50);
 
@@ -487,11 +490,12 @@ public class FoulAndCardTests
             new[] {
                 MatchStateType, typeof(int), typeof(int),
                 typeof(AtributosTecnicos), typeof(AtributosFisicos), typeof(AtributosMentais),
-                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine)
+                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine),
+                typeof(AtributosFisicos), typeof(AtributosMentais)
             })!;
 
         bool falta = (bool)processarFaltaMethod.Invoke(rulesEngine, [
-            matchState, 0, 11, tec, fis, menBaixos, tecAtacante, menAtacante, 50, 0, random
+            matchState, 0, 11, tec, fis, menBaixos, tecAtacante, menAtacante, 50, 0, random, null, null
         ])!;
 
         var eventos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(matchState)!;
@@ -513,6 +517,11 @@ public class FoulAndCardTests
 
         var random = CriarRandom(42);
 
+        // Posicionar defensor longe da própria área (ver nota em
+        // ProcessarFalta_FaltaMarcada_GeraEventoFalta).
+        var jogadoresPos = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
+        jogadoresPos[0] = jogadoresPos[0] with { X = 50, Y = 34 };
+
         // Set bola with posse
         MatchStateBolaProp.SetValue(matchState, new BallState(50, 34, 2, 0, true, JogadorId.From("mand_t_0")));
         MatchStatePosseProp.SetValue(matchState, Possession.Mandante);
@@ -524,11 +533,12 @@ public class FoulAndCardTests
             new[] {
                 MatchStateType, typeof(int), typeof(int),
                 typeof(AtributosTecnicos), typeof(AtributosFisicos), typeof(AtributosMentais),
-                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine)
+                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine),
+                typeof(AtributosFisicos), typeof(AtributosMentais)
             })!;
 
         processarFaltaMethod.Invoke(rulesEngine, [
-            matchState, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random
+            matchState, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random, null, null
         ]);
 
         var bola = (BallState)MatchStateBolaProp.GetValue(matchState)!;
@@ -546,13 +556,21 @@ public class FoulAndCardTests
         var rulesEngine = Activator.CreateInstance(RulesEngineType)!;
         var matchState = CriarMatchState();
 
-        // Set jogador 0 with cartao amarelo already
+        // Set jogador 0 with cartao amarelo already, e posicionar longe da
+        // própria área (ver nota em ProcessarFalta_FaltaMarcada_GeraEventoFalta).
         var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
-        jogadores[0] = jogadores[0] with { CartaoAmarelo = true };
+        jogadores[0] = jogadores[0] with { CartaoAmarelo = true, X = 50, Y = 34 };
 
         var tec = new AtributosTecnicos(50, 50, 50, 50, 50, 50);
         var fis = new AtributosFisicos(50, 50, 50, 50);
-        var men = new AtributosMentais(50, 50, 50, 70);
+        // Agressividade alta (90, mesmo valor de `ProcessarFalta_FaltaMarcada_GeraEventoFalta`)
+        // para garantir que `FoulDetector.DetectarFalta` dispare de forma determinística
+        // com o seed fixo (42) após a calibração da Tarefa 6.10a — o que este teste
+        // exercita é a expulsão por segundo amarelo em `CardSystem.AplicarCartao`
+        // (independente da agressividade, pois `jaTemAmarelo` força vermelho), não a
+        // probabilidade de falta em si; um valor de agressividade que não garanta a
+        // falta ocorrer torna o teste frágil ao seed.
+        var men = new AtributosMentais(50, 50, 50, 90);
         var tecAtacante = new AtributosTecnicos(50, 50, 50, 50, 50, 50);
 
         var random = CriarRandom(42);
@@ -564,12 +582,15 @@ public class FoulAndCardTests
             new[] {
                 MatchStateType, typeof(int), typeof(int),
                 typeof(AtributosTecnicos), typeof(AtributosFisicos), typeof(AtributosMentais),
-                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine)
+                typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine),
+                typeof(AtributosFisicos), typeof(AtributosMentais)
             })!;
 
-        processarFaltaMethod.Invoke(rulesEngine, [
-            matchState, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random
-        ]);
+        bool falta = (bool)processarFaltaMethod.Invoke(rulesEngine, [
+            matchState, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random, null, null
+        ])!;
+
+        Assert.True(falta, "Falta deveria ter ocorrido com agressividade alta e seed fixo");
 
         jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
         var defensor = jogadores[0];
@@ -603,11 +624,12 @@ public class FoulAndCardTests
                 new[] {
                     MatchStateType, typeof(int), typeof(int),
                     typeof(AtributosTecnicos), typeof(AtributosFisicos), typeof(AtributosMentais),
-                    typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine)
+                    typeof(AtributosTecnicos), typeof(AtributosMentais), typeof(int), typeof(int), typeof(IRandomEngine),
+                    typeof(AtributosFisicos), typeof(AtributosMentais)
                 })!;
 
             processarFaltaMethod.Invoke(rulesEngine, [
-                ms, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random
+                ms, 0, 11, tec, fis, men, tecAtacante, menAtacante, 50, 0, random, null, null
             ]);
 
             var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(ms)!;
