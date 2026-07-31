@@ -21,5 +21,6 @@
     <ProjectReference Include="..\src\Draft\Draft.csproj" />
     <ProjectReference Include="..\src\MatchEngine\MatchEngine.csproj" />
     <ProjectReference Include="..\src\Stats\Stats.csproj" />
+    <ProjectReference Include="..\src\Debug\Debug.csproj" />
   </ItemGroup>
 </Project>
