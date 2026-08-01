@@ -279,6 +279,12 @@ Dois relatórios de testes adversariais foram gerados pelo Bug Finder:
 - **Novo bug:** Bug 12 🟠 (`IAEscalacaoGenerator` — a separação em duas fases independentes, titulares depois reservas, adotada para corrigir o Bug 10, não garante atribuição válida na fronteira entre as duas fases: a fase de titulares pode consumir sem necessidade um jogador de posição escassa que só a fase de reservas precisava, mesmo havendo alternativa equivalente para o slot titular)
 - **Sinalização ao CTO:** Bug 6 (compatibilidade assimétrica) agora é causa raiz de dois bugs funcionais (Bug 10, corrigido; Bug 12, aberto) — reforça-se a recomendação de reavaliar sua prioridade antes da Sprint 4; sugerida correção estrutural (emparelhamento único sobre os 20 slots, ou backtracking cruzando a fronteira titular/reserva)
 
+### v5 (regressão final da Sprint 3, pós-correção do Bug 12 — encerramento formal de rastreabilidade)
+- `FUT/docs/quality/bug_report_iteration_3_bug_finder_v5.md`
+- **Resultado:** 0 bugs novos. Bugs 1-12 confirmados corrigidos sem regressão. Bugs 6 e 7 permanecem fora de escopo (decisão do CTO).
+- **Testes:** 393/402 aprovados — 9 falhas preexistentes inalteradas (3 TeamIdentity equality, 6 Draft pool/overlap/determinismo).
+- **Nota do CTO (fechamento retroativo, 2026-07-31):** este relatório (rodada de regressão) nunca havia sido commitado nem referenciado neste documento; adicionado agora para fechar formalmente a rastreabilidade de qualidade da Sprint 3. **As 9 falhas preexistentes aqui documentadas são a mesma origem das 9 falhas (Draft ×6 + TeamIdentity/Season ×3) que ainda aparecem no `dotnet test` completo da Sprint 5** — ou seja, esse débito nunca foi corrigido desde a Sprint 3 e atravessou as Sprints 4 e 5 sem dono formal. Ver débito técnico consolidado em `iteration_5.md`, seção "Débito Técnico Registrado para Sprint 6".
+
 ## Correções Aplicadas (Code Specialist)
 
 | Bug | Severidade | Status | Solução |

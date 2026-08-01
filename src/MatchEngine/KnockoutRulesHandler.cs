@@ -180,7 +180,6 @@ internal sealed class KnockoutRulesHandler
             menCobrador,
             fisGoleiro,
             menGoleiro,
-            atacaDireita: isMandante,
             random);
 
         long timestamp = state.Relogio.TempoRealSegundos * 1000L;

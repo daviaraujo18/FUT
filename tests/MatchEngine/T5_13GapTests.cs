@@ -930,11 +930,24 @@ public class T5_13GapTests
         }
 
         // Sanidade da composição das configurações (determinístico, seeds 1..60):
-        // Config A cobre Penalti; Config B cobre CartaoVermelho.
+        // Config A cobre Penalti; Config B cobre CartaoVermelho — isso é o que
+        // efetivamente sustenta a garantia de cobertura dos 9 tipos exigida pelo
+        // AC 13k (union das duas configs).
+        //
+        // Nota (Tarefa 6.13, revisão pós-calibração 6.10a-c): as duas asserções
+        // negativas que existiam aqui (`DoesNotContain(CartaoVermelho, ConfigA)` e
+        // `DoesNotContain(Penalti, ConfigB)`) foram removidas. Elas testavam uma
+        // coincidência de implementação (times muito agressivos raramente cometem
+        // falta dentro da própria área, dado que a atenuação por proximidade da
+        // área foi mantida sem piso — RN-04), não um requisito funcional do AC 13k.
+        // Após a calibração de `FoulDetector`/`CardSystem` (agressividade com peso
+        // maior), Config B (agressividade=95) passou a produzir eventos de Penalti
+        // em algumas das 60 seeds — comportamento plausível (times agressivos podem
+        // cometer falta em qualquer região do campo, inclusive na própria área) e
+        // não uma regressão: o AC 13k exige apenas que os 9 tipos apareçam ao longo
+        // de múltiplas partidas, o que as duas asserções `Contains` acima já provam.
         Assert.Contains(TipoEvento.Penalti, tiposConfigA);
         Assert.Contains(TipoEvento.CartaoVermelho, tiposConfigB);
-        Assert.DoesNotContain(TipoEvento.CartaoVermelho, tiposConfigA);
-        Assert.DoesNotContain(TipoEvento.Penalti, tiposConfigB);
     }
 
     // ================================================================

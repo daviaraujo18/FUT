@@ -64,18 +64,26 @@ public class OffsideDetectorTests
     {
         var jogadores = new PlayerState[22];
 
-        // Mandante (indices 0-10) — defensores
+        // Mandante (indices 0-10) — posição neutra que não interfere na linha de
+        // impedimento quando mandante é o time defensor (atacaDireita=false): o
+        // gol do mandante fica em X=0, logo um "bystander" seguro (não faz parte
+        // da dupla de defensores explicitamente testada) deve ficar longe do
+        // próprio gol (X alto) para nunca ser confundido com o último/penúltimo
+        // defensor real.
         for (int i = 0; i < 11; i++)
         {
             jogadores[i] = new PlayerState(JogadorId.From($"mand_{i}"),
-                30.0, 34.0, 0, 0, 0, true, false);
+                85.0, 34.0, 0, 0, 0, true, false);
         }
 
-        // Visitante (indices 11-21) — atacantes
+        // Visitante (indices 11-21) — posição neutra simétrica: o gol do
+        // visitante fica em X=100, logo um "bystander" seguro deve ficar com X
+        // baixo (longe do próprio gol) para não interferir quando visitante é o
+        // time defensor (atacaDireita=true).
         for (int i = 0; i < 11; i++)
         {
             jogadores[11 + i] = new PlayerState(JogadorId.From($"vis_{i}"),
-                60.0, 34.0, 0, 0, 0, true, false);
+                15.0, 34.0, 0, 0, 0, true, false);
         }
 
         if (atacaDireita)
@@ -114,8 +122,10 @@ public class OffsideDetectorTests
     {
         var detector = Activator.CreateInstance(OffsideDetectorType)!;
 
-        // Ataca direita: defenders at X=40 and X=50, attacker at X=60 (beyond 2nd-to-last at X=50)
-        var jogadores = CriarJogadoresParaOffside(xDefensor1: 30, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
+        // Ataca direita (gol do visitante em X=100): goleiro (mais recuado) em
+        // X=90, penúltimo defensor (linha de impedimento) em X=50, atacante em
+        // X=60 (além do penúltimo defensor).
+        var jogadores = CriarJogadoresParaOffside(xDefensor1: 90, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
 
         bool impedido = (bool)VerificarImpedimentoDetectorMethod.Invoke(detector,
             [jogadores, 3, 45.0, true, false])!;
@@ -142,8 +152,9 @@ public class OffsideDetectorTests
     {
         var detector = Activator.CreateInstance(OffsideDetectorType)!;
 
-        // Atacante alinhado com segundo último defensor (X=50)
-        var jogadores = CriarJogadoresParaOffside(xDefensor1: 30, xDefensor2: 50, xAtacante: 50, atacaDireita: true);
+        // Atacante alinhado com segundo último defensor (X=50); goleiro
+        // (mais recuado) em X=90.
+        var jogadores = CriarJogadoresParaOffside(xDefensor1: 90, xDefensor2: 50, xAtacante: 50, atacaDireita: true);
 
         bool impedido = (bool)VerificarImpedimentoDetectorMethod.Invoke(detector,
             [jogadores, 3, 45.0, true, false])!;
@@ -156,7 +167,7 @@ public class OffsideDetectorTests
     {
         var detector = Activator.CreateInstance(OffsideDetectorType)!;
 
-        var jogadores = CriarJogadoresParaOffside(xDefensor1: 30, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
+        var jogadores = CriarJogadoresParaOffside(xDefensor1: 90, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
 
         bool impedido = (bool)VerificarImpedimentoDetectorMethod.Invoke(detector,
             [jogadores, 3, 45.0, true, true])!;
@@ -183,10 +194,11 @@ public class OffsideDetectorTests
     {
         var detector = Activator.CreateInstance(OffsideDetectorType)!;
 
-        // atacaDireita=false: visitante ataca esquerda
-        // Mandante defensores em X=70 e X=50, atacante visitante em X=40 (atrás da linha)
+        // atacaDireita=false: visitante ataca esquerda (gol do mandante em X=0).
+        // Goleiro (mais recuado) em X=10, penúltimo defensor (linha de
+        // impedimento) em X=50, atacante visitante em X=40 (atrás da linha).
         var jogadores = CriarJogadoresParaOffside(
-            xDefensor1: 70, xDefensor2: 50, xAtacante: 40, atacaDireita: false);
+            xDefensor1: 10, xDefensor2: 50, xAtacante: 40, atacaDireita: false);
 
         bool impedido = (bool)VerificarImpedimentoDetectorMethod.Invoke(detector,
             [jogadores, 14, 55.0, false, false])!;
@@ -262,6 +274,14 @@ public class OffsideDetectorTests
         jogadores[11] = jogadores[11] with { X = 90, Y = 34 }; // GK
         jogadores[12] = jogadores[12] with { X = 50, Y = 34 }; // defender
 
+        // Os demais jogadores do visitante (13-21) são criados por
+        // MatchState.Criar com posições reais de formação (clamp [68,92], perto
+        // do próprio gol em X=100) — precisam ser afastados da linha de gol para
+        // não serem confundidos com o penúltimo defensor real (X=50) definido
+        // acima. Reposiciona-os para o próprio campo ofensivo (X baixo).
+        for (int i = 13; i <= 21; i++)
+            jogadores[i] = jogadores[i] with { X = 15, Y = 34 };
+
         // Ball at X=45
         MatchStateBolaProp.SetValue(matchState, new BallState(45, 34, 10, 0, true, JogadorId.From("mand_t_0")));
 
@@ -301,8 +321,8 @@ public class OffsideDetectorTests
     {
         var detector = Activator.CreateInstance(OffsideDetectorType)!;
 
-        var jogadores1 = CriarJogadoresParaOffside(xDefensor1: 30, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
-        var jogadores2 = CriarJogadoresParaOffside(xDefensor1: 30, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
+        var jogadores1 = CriarJogadoresParaOffside(xDefensor1: 90, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
+        var jogadores2 = CriarJogadoresParaOffside(xDefensor1: 90, xDefensor2: 50, xAtacante: 60, atacaDireita: true);
 
         var res1 = (bool)VerificarImpedimentoDetectorMethod.Invoke(detector,
             [jogadores1, 3, 45.0, true, false])!;

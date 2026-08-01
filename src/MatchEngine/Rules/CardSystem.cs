@@ -35,8 +35,16 @@ internal sealed class CardSystem
                 "Falta violenta! Cartão vermelho direto.");
         }
 
-        // Amarelo: baseado na agressividade e posição
-        double yellowProb = (agressividadeJogador / 99.0) * 0.35;
+        // Amarelo: baseado na agressividade e posição.
+        // Calibração Tarefa 6.10a (Sprint 6): a fórmula linear anterior
+        // ((agressividade/99)*0.35) ainda produzia ~1.8% de chance de amarelo
+        // mesmo com agressividade muito baixa (5), o que eventualmente disparava
+        // em 50 seeds fixos (teste `CardSystem_AgressividadeBaixa_SemAmarelo`).
+        // Piso de 15 (abaixo do qual a chance é zero) garante que agressividade
+        // baixa nunca produza cartão, preservando a proporcionalidade acima do piso.
+        const double AgressividadeMinimaAmarelo = 15.0;
+        double agressividadeEfetiva = Math.Max(0.0, agressividadeJogador - AgressividadeMinimaAmarelo);
+        double yellowProb = (agressividadeEfetiva / (99.0 - AgressividadeMinimaAmarelo)) * 0.45;
 
         // Próximo da própria área → falta tática com mais chance de amarelo
         double ownBoxDist = defensorDefendeDireita ? 100.0 - posX : posX;

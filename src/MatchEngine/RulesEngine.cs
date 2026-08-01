@@ -194,7 +194,6 @@ internal sealed class RulesEngine
                 mentaisAtacante,
                 fisicosGoleiro,
                 mentaisGoleiro,
-                atacanteMandante == state.Relogio.PrimeiroTempo,
                 random);
 
             // Parar a bola

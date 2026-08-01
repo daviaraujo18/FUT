@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\Season\Season.csproj" />
+    <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
   </ItemGroup>
 </Project>

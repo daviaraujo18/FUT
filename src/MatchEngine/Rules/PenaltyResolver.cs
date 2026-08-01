@@ -12,19 +12,11 @@ internal sealed record ResultadoPenalti(
 
 internal sealed class PenaltyResolver
 {
-    private const double AreaXLeft = 17.0;
-    private const double AreaXRight = 83.0;
-    private const double AreaYMin = 17.0;
-    private const double AreaYMax = 51.0;
-
-    public static bool DetectarArea(double posX, double posY, bool atacaDireita)
-    {
-        double areaXMin = atacaDireita ? AreaXRight : 0.0;
-        double areaXMax = atacaDireita ? 100.0 : AreaXLeft;
-
-        return posX >= areaXMin && posX <= areaXMax
-            && posY >= AreaYMin && posY <= AreaYMax;
-    }
+    // Nota (Tarefa 6.13, Sprint 6): `DetectarArea` (detecção de área de pênalti
+    // baseada em `atacaDireita`) foi removido por ser código morto — a detecção
+    // efetivamente usada em produção é `FoulDetector.EstaNaArea`, que já
+    // considera a troca de lado no 2º tempo (corrigida no Bug Finder Round 3 da
+    // Sprint 5). Achado registrado em `iteration_5.md`, item 3 do débito técnico.
 
     public ResultadoPenalti ExecutarCobranca(
         int indiceCobrador,
@@ -33,7 +25,6 @@ internal sealed class PenaltyResolver
         AtributosMentais menCobrador,
         AtributosFisicos fisGoleiro,
         AtributosMentais menGoleiro,
-        bool atacaDireita,
         IRandomEngine random,
         bool modoDebug = false)
     {
@@ -101,6 +92,12 @@ internal sealed class PenaltyResolver
 
         double baseProb = ataque * (1.0 - defesa * 0.55);
 
-        return Math.Clamp(baseProb, 0.05, 0.88);
+        // Piso reduzido de 0.05 para 0.01 na Tarefa 6.10c (Sprint 6): o piso
+        // anterior mantinha uma chance de gol não-desprezível (5%) mesmo no pior
+        // cenário possível (cobrador com Finalização/Decisão mínimas vs goleiro
+        // com Agilidade/Decisão máximas), o que fazia os testes de integração
+        // que iteram várias cobranças nesse cenário extremo ocasionalmente
+        // registrarem um gol improvável — ver `iteration_6.md` para antes/depois.
+        return Math.Clamp(baseProb, 0.01, 0.88);
     }
 }

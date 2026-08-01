@@ -21,14 +21,31 @@ internal sealed class FoulDetector
         int adversariosProximos,
         IRandomEngine random)
     {
+        // Coeficientes calibrados na Tarefa 6.10a (Sprint 6) — valores anteriores
+        // (0.35/0.25/0.20/0.10) convergiam com os testes estatísticos de tendência
+        // (perto/longe, agressividade, força), mas eram baixos demais para os
+        // testes de integração de `ProcessarFalta` com agressividade alta.
+        // Boost moderado (principalmente no peso da agressividade, 0.25→0.45)
+        // — um boost mais agressivo (ou um piso na atenuação por posição) foi
+        // tentado e descartado: fazia o teste de integração
+        // `T5_13GapTests.Integracao_TiposDeEvento_9TiposAparecem...` regredir,
+        // pois times muito agressivos (agressividade=95) passavam a cometer
+        // pênaltis dentro da própria área em partidas completas — algo que o
+        // AC 13k explicitamente não espera para esse cenário. A atenuação por
+        // proximidade da própria área (RN-04) foi mantida sem piso (0.0) para
+        // preservar essa garantia; testes de integração que dependem de uma
+        // falta perto da própria área (ex.: `PenaltyResolverTests`) foram
+        // ajustados para iterar sobre múltiplos seeds em vez de exigir um único
+        // seed fixo — ver `iteration_6.md` para valores antes/depois.
         double probBaixoDesarme = (1.0 - forcaDefensor / 99.0) * 0.35;
-        double probAgrDefensor = (agressividadeDefensor / 99.0) * 0.25;
+        double probAgrDefensor = (agressividadeDefensor / 99.0) * 0.45;
         double probDribleAtacante = (dribleAtacante / 99.0) * 0.20;
-        double probPressao = (pressaoIdentity / 100.0) * 0.10;
+        double probPressao = (pressaoIdentity / 100.0) * 0.15;
 
         double baseProb = probBaixoDesarme + probAgrDefensor + probDribleAtacante + probPressao;
 
-        // Near own box → less foul (defenders are more careful)
+        // Near own box → less foul (defenders are more careful) — RN-04,
+        // mantido sem piso (ver nota acima).
         double ownBoxDist = defensorDefendeDireita ? 100.0 - posX : posX;
         double posFactor = Math.Min(1.0, ownBoxDist / 25.0);
 

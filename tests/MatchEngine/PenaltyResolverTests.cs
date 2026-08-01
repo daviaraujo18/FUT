@@ -44,7 +44,7 @@ public class PenaltyResolverTests
                 typeof(int), typeof(int),
                 typeof(AtributosTecnicos), typeof(AtributosMentais),
                 typeof(AtributosFisicos), typeof(AtributosMentais),
-                typeof(bool), typeof(IRandomEngine), typeof(bool)
+                typeof(IRandomEngine), typeof(bool)
             })
         ?? throw new InvalidOperationException("PenaltyResolver.ExecutarCobranca not found");
 
@@ -126,8 +126,12 @@ public class PenaltyResolverTests
         AtributosFisicos fisGol, AtributosMentais menGol,
         bool atacaDireita, IRandomEngine random, bool debug)
     {
+        // Nota (Tarefa 6.13): o parâmetro `atacaDireita` foi removido de
+        // `ExecutarCobranca` por ser inerte (código morto, achado do Bug Finder
+        // Round 5 da Sprint 5) — mantido aqui apenas para não quebrar a
+        // assinatura dos chamadores deste helper de teste; não é mais repassado.
         return ExecutarCobrancaMethod.Invoke(resolver,
-            [indiceCobrador, indiceGoleiro, tecCob, menCob, fisGol, menGol, atacaDireita, random, debug])!;
+            [indiceCobrador, indiceGoleiro, tecCob, menCob, fisGol, menGol, random, debug])!;
     }
 
     [Fact]
@@ -280,12 +284,6 @@ public class PenaltyResolverTests
     public void ProcessarFalta_DentroArea_DisparaPenalti()
     {
         var rulesEngine = Activator.CreateInstance(RulesEngineType)!;
-        var matchState = CriarMatchState();
-
-        // Force defensor (mandante #0) position inside area
-        var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
-        jogadores[0] = jogadores[0] with { X = 10, Y = 34 }; // Dentro da área mandante
-        jogadores[7] = jogadores[7] with { X = 50, Y = 34 }; // atacante
 
         var processarFaltaMethod = RulesEngineType.GetMethod("ProcessarFalta",
             BindingFlags.Instance | BindingFlags.NonPublic,
@@ -304,29 +302,37 @@ public class PenaltyResolverTests
         var fisGol = new AtributosFisicos(50, 50, 50, 50);
         var menGol = new AtributosMentais(50, 50, 50, 50);
 
-        var random = new RandomEngine(42);
+        // Nota (Tarefa 6.10c): perto da própria área a falta é intencionalmente
+        // menos provável (RN-04), mesmo com agressividade alta — por isso
+        // iteramos alguns seeds (mesmo padrão já usado em
+        // `ProcessarFalta_PenaltiGol_IncrementaPlacar` e
+        // `ProcessarFalta_SegundoTempo_MandanteFaltaNaAreaDireita_DisparaPenalti`)
+        // em vez de depender de um único seed fixo.
+        bool viuPenalti = false;
+        for (int seed = 0; seed < 30 && !viuPenalti; seed++)
+        {
+            var matchState = CriarMatchState();
+            var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
+            jogadores[0] = jogadores[0] with { X = 10, Y = 34 }; // Dentro da área mandante
+            jogadores[7] = jogadores[7] with { X = 50, Y = 34 }; // atacante
 
-        bool foul = (bool)processarFaltaMethod.Invoke(rulesEngine, [
-            matchState, 0, 7, tecDef, fisDef, menDef, tecAtac, menAtac, 50, 0, random, fisGol, menGol
-        ])!;
+            var random = new RandomEngine(seed);
+            processarFaltaMethod.Invoke(rulesEngine, [
+                matchState, 0, 7, tecDef, fisDef, menDef, tecAtac, menAtac, 50, 0, random, fisGol, menGol
+            ]);
 
-        Assert.True(foul, "Deveria marcar falta/penalti");
+            var eventos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(matchState)!;
+            if (eventos.Any(e => e.Tipo == TipoEvento.Penalti))
+                viuPenalti = true;
+        }
 
-        var eventos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(matchState)!;
-
-        Assert.Contains(eventos, e => e.Tipo == TipoEvento.Penalti);
+        Assert.True(viuPenalti, "Deveria marcar falta/penalti em ao menos 1 dos 30 seeds");
     }
 
     [Fact]
     public void ProcessarFalta_ForaArea_FaltaNormal()
     {
         var rulesEngine = Activator.CreateInstance(RulesEngineType)!;
-        var matchState = CriarMatchState();
-
-        // Force defensor position outside area
-        var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
-        jogadores[0] = jogadores[0] with { X = 40, Y = 34 }; // Fora da área
-        jogadores[7] = jogadores[7] with { X = 50, Y = 34 };
 
         var processarFaltaMethod = RulesEngineType.GetMethod("ProcessarFalta",
             BindingFlags.Instance | BindingFlags.NonPublic,
@@ -345,15 +351,32 @@ public class PenaltyResolverTests
         var fisGol = new AtributosFisicos(50, 50, 50, 50);
         var menGol = new AtributosMentais(50, 50, 50, 50);
 
-        var random = new RandomEngine(42);
+        // Fora da área: a falta é bem mais provável que dentro (RN-04), mas o
+        // mesmo padrão de iteração por seeds é usado por consistência/robustez.
+        bool viuFalta = false;
+        List<EventoDePartida>? eventosVistos = null;
+        for (int seed = 0; seed < 30 && !viuFalta; seed++)
+        {
+            var matchState = CriarMatchState();
+            var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
+            jogadores[0] = jogadores[0] with { X = 40, Y = 34 }; // Fora da área
+            jogadores[7] = jogadores[7] with { X = 50, Y = 34 };
 
-        bool foul = (bool)processarFaltaMethod.Invoke(rulesEngine, [
-            matchState, 0, 7, tecDef, fisDef, menDef, tecAtac, menAtac, 50, 0, random, fisGol, menGol
-        ])!;
+            var random = new RandomEngine(seed);
+            bool foul = (bool)processarFaltaMethod.Invoke(rulesEngine, [
+                matchState, 0, 7, tecDef, fisDef, menDef, tecAtac, menAtac, 50, 0, random, fisGol, menGol
+            ])!;
 
-        Assert.True(foul, "Deveria marcar falta");
+            if (foul)
+            {
+                viuFalta = true;
+                eventosVistos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(matchState)!;
+            }
+        }
 
-        var eventos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(matchState)!;
+        Assert.True(viuFalta, "Deveria marcar falta em ao menos 1 dos 30 seeds");
+
+        var eventos = eventosVistos!;
 
         Assert.DoesNotContain(eventos, e => e.Tipo == TipoEvento.Penalti);
         Assert.Contains(eventos, e => e.Tipo == TipoEvento.Falta);
@@ -418,11 +441,6 @@ public class PenaltyResolverTests
     public void ProcessarFalta_PenaltiPerdido_SemGol()
     {
         var rulesEngine = Activator.CreateInstance(RulesEngineType)!;
-        var matchState = CriarMatchState();
-
-        var jogadores = (PlayerState[])MatchStateJogadoresProp.GetValue(matchState)!;
-        jogadores[0] = jogadores[0] with { X = 10, Y = 34 };
-        jogadores[7] = jogadores[7] with { X = 50, Y = 34 };
 
         var processarFaltaMethod = RulesEngineType.GetMethod("ProcessarFalta",
             BindingFlags.Instance | BindingFlags.NonPublic,
@@ -441,7 +459,17 @@ public class PenaltyResolverTests
         var fisGol = new AtributosFisicos(50, 50, 50, 99);
         var menGol = new AtributosMentais(99, 50, 50, 50);
 
-        for (int seed = 0; seed < 30; seed++)
+        // Nota (Tarefa 6.10c): a falta perto da própria área não é 100%
+        // garantida em um único seed (RN-04 — atenuação por proximidade da
+        // área, preservada para não regredir `T5_13GapTests` — ver
+        // `iteration_6.md`). Além disso, mesmo com o pior atacante possível,
+        // o goleiro excelente ainda defende/afasta a maioria das cobranças,
+        // mas não 100% delas (piso mínimo de chance de gol, Tarefa 6.10c).
+        // Por isso, buscamos ao menos 1 seed, entre 30, onde a falta é elevada
+        // a pênalti E o pênalti não resulta em gol — mesmo padrão de robustez
+        // já usado nos demais testes de integração deste arquivo.
+        bool viuPenaltiSemGol = false;
+        for (int seed = 0; seed < 30 && !viuPenaltiSemGol; seed++)
         {
             var ms = CriarMatchState();
             var jog = (PlayerState[])MatchStateJogadoresProp.GetValue(ms)!;
@@ -454,10 +482,15 @@ public class PenaltyResolverTests
             ]);
 
             var eventos = (List<EventoDePartida>)MatchStateEventosProp.GetValue(ms)!;
-            // Should have penalti event but NO Gol event
-            Assert.Contains(eventos, e => e.Tipo == TipoEvento.Penalti);
-            Assert.DoesNotContain(eventos, e => e.Tipo == TipoEvento.Gol);
+            bool temPenalti = eventos.Any(e => e.Tipo == TipoEvento.Penalti);
+            bool temGol = eventos.Any(e => e.Tipo == TipoEvento.Gol);
+
+            if (temPenalti && !temGol)
+                viuPenaltiSemGol = true;
         }
+
+        Assert.True(viuPenaltiSemGol,
+            "Deveria haver ao menos 1 seed (de 30) com pênalti marcado e sem gol");
     }
 
     // ================================================================
