@@ -1,6 +1,6 @@
 # _context.md — Analysis
 
-> Gerado em: 2026-07-23 | Fontes: full_domain_model.md | Palavras: ~560
+> Gerado em: 2026-07-23 | Atualizado em: 2026-08-02 | Fontes: full_domain_model.md | Palavras: ~610
 > Atualizar quando: nova entidade de domínio, mudança em cadeia de composição, novo bloco do domínio
 
 ## O que esta pasta contém
@@ -64,8 +64,10 @@ Clube → ClubeParticipante → Elenco → Escalação → TeamIdentity → Matc
 - Ciclo de vida completo da temporada mapeado.
 - Invariantes verificáveis estabelecidas.
 - Transientes vs. persistidos claramente definidos.
-- Nomes de entidades e relações finalizados, sem alterações desde a criação.
+- Nomes de entidades e relações finalizados, sem alterações estruturais desde a criação (apenas enriquecimento de detalhe de implementação confirmado por sprint).
 - ✅ Sprint 2 implementou e validou as entidades do Bloco 2 (Temporada/Draft): Season, ClubeParticipante, Elenco, Formação, DraftPool, DraftSorter, DraftLog — todas fiéis ao modelo de domínio.
+- ✅ Sprint 7 implementou e validou as entidades do Bloco 3 (Competição): `Fase`/`Rodada`/`Confronto` (seção 4.2-4.4, `CompetitionSystem/`) e introduziu `ConfrontoMataMata` (nova seção 4.5) como agregador de ida/volta sobre `KnockoutRules` — todas fiéis ao modelo de domínio, sem exigir nenhuma alteração estrutural nele. Padrão confirmado: fases de mata-mata subsequentes à primeira nascem estruturalmente (nome/índice/referência a `CompetitionConfig`) mas só recebem `Rodada`s quando os classificados reais da fase anterior existem (Tarefas 7.3/7.4/7.14) — avaliado pelo CTO e mantido como detalhe de modelagem local, não promovido a ADR.
+- ✅ Sprint 8 (Full Season Loop + Persistence) **não** alterou o modelo de domínio conceitual — `App`/`SeasonLoopOrquestrador`/`SeasonCalendario` são orquestração pura sobre as entidades já existentes (Blocos 2-4), e os tipos de `Persistence` (`SeasonSnapshot` e afins, `schemaVersion` 2 desde a correção da Tarefa 8.15) são DTOs de serialização, deliberadamente **não** promovidos a novas entidades de domínio (ver nota na seção 10 de `full_domain_model.md`) — são projeções da fronteira ADR-003, não conceitos de negócio novos.
 
 ## Referências para aprofundamento
 

@@ -52,6 +52,15 @@ internal sealed class MatchState
     public ClubeParticipanteId VisitanteId { get; }
 
     /// <summary>
+    /// Identificador da partida (derivado do <c>MatchSeed</c> de
+    /// <see cref="MatchSetupRequest"/> — estável e independente da ordem de
+    /// execução, L2), propagado a todo <see cref="EventoDePartida"/> gerado
+    /// durante esta partida para permitir que assinantes de vida longa do
+    /// <c>EventBus</c> (Stats/Debug) agrupem eventos corretamente por partida.
+    /// </summary>
+    public ulong MatchId { get; }
+
+    /// <summary>
     /// Buffer de eventos gerados no tick corrente.
     /// É limpo a cada novo tick pelo MatchController.
     /// </summary>
@@ -72,7 +81,8 @@ internal sealed class MatchState
         Escalacao escMandante,
         Escalacao escVisitante,
         ClubeParticipanteId mandanteId,
-        ClubeParticipanteId visitanteId)
+        ClubeParticipanteId visitanteId,
+        ulong matchId)
     {
         Bola = bola;
         Jogadores = jogadores;
@@ -85,6 +95,7 @@ internal sealed class MatchState
         EscVisitante = escVisitante;
         MandanteId = mandanteId;
         VisitanteId = visitanteId;
+        MatchId = matchId;
         EventosTickCorrente = new List<EventoDePartida>();
     }
 
@@ -145,7 +156,8 @@ internal sealed class MatchState
             request.EscalacaoMandante,
             request.EscalacaoVisitante,
             request.MandanteId,
-            request.VisitanteId);
+            request.VisitanteId,
+            request.MatchSeed);
     }
 
     // ---------------------------------------------------------------

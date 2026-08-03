@@ -169,4 +169,43 @@ public class ClassificacaoCalculatorTests
 
         calculator.Unsubscribe(eventBus);
     }
+
+    [Fact]
+    public void Subscribe_PublicacaoConcorrenteDeDezenasDeMilharesDeGols_NaoLancaExcecaoNemCorrompeEstadoInterno()
+    {
+        // Regressão do mesmo Bug 1 (Bug Finder, Sprint 6) que afetava o
+        // EstatisticaAggregator: Dictionary<TKey,TValue> desprotegido sob
+        // publicação concorrente de múltiplas partidas em paralelo
+        // (Task.WhenAll, Tarefa 6.7) pode lançar exceções (bucket corrompido)
+        // ou perder atualizações silenciosamente. O contador "ao vivo"
+        // (_golsAoVivo) é interno sem getter público; a regressão é validada
+        // garantindo que a publicação concorrente pesada não corrompe o
+        // estado do Dictionary protegido pelo mesmo lock — o objeto
+        // continua funcional (RegistrarResultado/Classificacoes) depois.
+        var eventBus = new InProcessEventBus();
+        var clubeId = ClubeParticipanteId.New();
+        var outroClubeId = ClubeParticipanteId.New();
+        var calculator = new ClassificacaoCalculator();
+        calculator.Subscribe(eventBus);
+
+        const int threads = 20;
+        const int golsPorThread = 1000; // 20.000 gols no total
+
+        var excecao = Record.Exception(() =>
+            System.Threading.Tasks.Parallel.For(0, threads, i =>
+            {
+                for (int j = 0; j < golsPorThread; j++)
+                    eventBus.Publish(CriarEventoGol(clubeId, j + 1));
+            }));
+
+        Assert.Null(excecao);
+
+        // Estado permanece consistente e utilizável após a publicação concorrente.
+        calculator.RegistrarResultado(CriarResultado(3, 1, new List<EventoDePartida>()), clubeId, outroClubeId);
+
+        Assert.Equal(3, calculator.Classificacoes[clubeId].GolsPro);
+        Assert.Equal(1, calculator.Classificacoes[clubeId].GolsContra);
+
+        calculator.Unsubscribe(eventBus);
+    }
 }

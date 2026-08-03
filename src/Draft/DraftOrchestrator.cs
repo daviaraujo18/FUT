@@ -111,10 +111,23 @@ public sealed class DraftOrchestrator : IDraftOrchestrator
                         // pulando o índice original do usuário e candidatos indisponíveis.
                         entry = TryUserFallback(clube, slotSorteio, userIndex, poolTracker, slotIndex);
                         if (entry == default)
-                            return Error.From(
-                                "DRAFT_NO_AVAILABLE_CANDIDATES",
-                                $"Nenhum candidato disponível para o clube {clube.Clube.Nome} " +
-                                $"no slot {slotIndex} ({slotSorteio.Posicao}).");
+                        {
+                            // Fallback amplo (débito Tarefa 6.11): os 5 candidatos originalmente
+                            // sorteados para este slot podem já ter sido todos consumidos por
+                            // outros clubes antes da vez deste clube (mais provável quanto mais
+                            // clubes disputam a mesma posição sobre o mesmo pool). Amplia a busca
+                            // para todo o pool da MESMA posição do slot (nunca para o pool
+                            // global de outras posições — preserva a Lição L1: a decisão
+                            // continua restrita ao conjunto candidato posicional do slot, apenas
+                            // com um universo maior do que os 5 originalmente sorteados),
+                            // usando um sub-stream determinístico próprio.
+                            entry = TryWideUserFallback(clube, slotSorteio, pool, poolTracker, slotIndex);
+                            if (entry == default)
+                                return Error.From(
+                                    "DRAFT_NO_AVAILABLE_CANDIDATES",
+                                    $"Nenhum candidato disponível para o clube {clube.Clube.Nome} " +
+                                    $"no slot {slotIndex} ({slotSorteio.Posicao}).");
+                        }
                     }
                 }
                 else
@@ -136,12 +149,30 @@ public sealed class DraftOrchestrator : IDraftOrchestrator
                             .ToList();
 
                         if (disponiveis.Count == 0)
-                            return Error.From(
-                                "DRAFT_NO_AVAILABLE_CANDIDATES",
-                                $"Nenhum candidato disponível para o clube {clube.Clube.Nome} " +
-                                $"no slot {slotIndex} ({slotSorteio.Posicao}).");
+                        {
+                            // Fallback amplo (débito Tarefa 6.11): os 5 candidatos originalmente
+                            // sorteados já foram todos consumidos por outros clubes. Amplia a
+                            // busca para todo o pool da MESMA posição do slot (preserva L1 —
+                            // nunca pool global de outras posições), com sub-stream próprio.
+                            var fallbackAmploEngine = orcEngine.Derive($"draft_ia_fallback_wide_{clube.Clube.Id}_{slotIndex}");
+                            disponiveis = pool
+                                .ObterPorPosicaoOuSecundaria(slotSorteio.Posicao)
+                                .Where(c => poolTracker.EstaDisponivel(c.Id))
+                                .ToList();
 
-                        fallbackEngine.Shuffle(disponiveis);
+                            if (disponiveis.Count == 0)
+                                return Error.From(
+                                    "DRAFT_NO_AVAILABLE_CANDIDATES",
+                                    $"Nenhum candidato disponível para o clube {clube.Clube.Nome} " +
+                                    $"no slot {slotIndex} ({slotSorteio.Posicao}).");
+
+                            fallbackAmploEngine.Shuffle(disponiveis);
+                        }
+                        else
+                        {
+                            fallbackEngine.Shuffle(disponiveis);
+                        }
+
                         var fallbackCandidato = disponiveis[0];
 
                         var selectResult = poolTracker.Selecionar(fallbackCandidato.Id);
@@ -236,6 +267,55 @@ public sealed class DraftOrchestrator : IDraftOrchestrator
                 continue;
 
             var candidato = slotSorteio.Candidatos[i];
+            if (!poolTracker.EstaDisponivel(candidato.Id))
+                continue;
+
+            var selectResult = poolTracker.Selecionar(candidato.Id);
+            if (selectResult.IsSuccess)
+            {
+                var rejeitados = slotSorteio.Candidatos
+                    .Where(j => j.Id != candidato.Id)
+                    .ToList()
+                    .AsReadOnly();
+
+                return new DraftLogEntry(
+                    clube.Id,
+                    slotIndex,
+                    slotSorteio.Posicao,
+                    slotSorteio.Candidatos,
+                    candidato,
+                    rejeitados
+                );
+            }
+        }
+
+        return default;
+    }
+
+    /// <summary>
+    /// Fallback amplo determinístico para a escolha do usuário (débito Tarefa 6.11): usado
+    /// quando os 5 candidatos originalmente sorteados para o slot já foram todos consumidos
+    /// por outros clubes. Amplia a busca para todos os jogadores do pool com a MESMA posição
+    /// do slot (primária ou secundária) — nunca para o pool global de outras posições,
+    /// preservando a Lição L1 (a decisão da IA/usuário opera sobre o conjunto candidato
+    /// posicional do slot, nunca sobre o pool inteiro). A ordenação por <see cref="JogadorId"/>
+    /// (determinística, sem RNG) garante que a mesma seed sempre produza a mesma escolha de
+    /// fallback (RN-30).
+    /// </summary>
+    private static DraftLogEntry TryWideUserFallback(
+        ClubeParticipante clube,
+        SlotSorteio slotSorteio,
+        DraftPool pool,
+        DraftPoolTracker poolTracker,
+        int slotIndex)
+    {
+        var candidatosAmplos = pool
+            .ObterPorPosicaoOuSecundaria(slotSorteio.Posicao)
+            .OrderBy(j => j.Id.Value)
+            .ToList();
+
+        foreach (var candidato in candidatosAmplos)
+        {
             if (!poolTracker.EstaDisponivel(candidato.Id))
                 continue;
 

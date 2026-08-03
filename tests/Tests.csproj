@@ -22,5 +22,8 @@
     <ProjectReference Include="..\src\MatchEngine\MatchEngine.csproj" />
     <ProjectReference Include="..\src\Stats\Stats.csproj" />
     <ProjectReference Include="..\src\Debug\Debug.csproj" />
+    <ProjectReference Include="..\src\CompetitionSystem\CompetitionSystem.csproj" />
+    <ProjectReference Include="..\src\Persistence\Persistence.csproj" />
+    <ProjectReference Include="..\src\App\App.csproj" />
   </ItemGroup>
 </Project>

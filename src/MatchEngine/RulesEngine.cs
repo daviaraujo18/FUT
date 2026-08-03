@@ -216,6 +216,7 @@ internal sealed class RulesEngine
                 autorId: state.Jogadores[indiceCobrador].Id,
                 alvoId: state.Jogadores[indiceGoleiro].Id,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: posX,
                 posY: posY,
                 descricao: resultadoPenalti.Descricao,
@@ -241,6 +242,7 @@ internal sealed class RulesEngine
                     autorId: state.Jogadores[indiceCobrador].Id,
                     alvoId: null,
                     clubeId: null,
+                    matchId: state.MatchId,
                     posX: posX,
                     posY: posY,
                     descricao: $"Gol de pênalti! {state.Jogadores[indiceCobrador].Id} marca!",
@@ -279,6 +281,7 @@ internal sealed class RulesEngine
             autorId: defensor.Id,
             alvoId: state.Jogadores[indiceAtacante].Id,
             clubeId: null,
+            matchId: state.MatchId,
             posX: defensor.X,
             posY: defensor.Y,
             descricao: $"Falta de {defensor.Id} sobre {state.Jogadores[indiceAtacante].Id}.",
@@ -327,6 +330,7 @@ internal sealed class RulesEngine
                 autorId: defensor.Id,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: defensor.X,
                 posY: defensor.Y,
                 descricao: descricao,
@@ -378,7 +382,7 @@ internal sealed class RulesEngine
         long timestamp = state.Relogio.TempoDecorridoSegundos * 1000L;
 
         var (tipo, novaBola, novaPosse, eventos) = _setPieceResolver.Resolver(
-            state.Jogadores, state.Bola, state.Relogio, timestamp, _modoDebug);
+            state.Jogadores, state.Bola, state.Relogio, timestamp, _modoDebug, state.MatchId);
 
         if (tipo == SetPieceTipo.Nenhum)
             return null;
@@ -424,6 +428,7 @@ internal sealed class RulesEngine
             autorId: null,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: 50,
             posY: 34,
             descricao: "Apito inicial! A partida começa.",
@@ -451,6 +456,7 @@ internal sealed class RulesEngine
             autorId: null,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: state.Bola.X,
             posY: state.Bola.Y,
             descricao: "Apito final! Partida encerrada.",
@@ -507,6 +513,7 @@ internal sealed class RulesEngine
             autorId: receptor.Id,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: receptor.X,
             posY: receptor.Y,
             descricao: $"Impedimento! {receptor.Id} estava em posição irregular.",
@@ -598,6 +605,7 @@ internal sealed class RulesEngine
             autorId: null,
             alvoId: jogadorSaida.Id,
             clubeId: null,
+            matchId: state.MatchId,
             posX: jogadorSaida.X,
             posY: jogadorSaida.Y,
             descricao: $"Substituição: {jogadorSaida.Id} sai, {idEntrada} entra.",
@@ -656,6 +664,7 @@ internal sealed class RulesEngine
             autorId: null,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: state.Bola.X,
             posY: state.Bola.Y,
             descricao: descricao,
@@ -714,6 +723,7 @@ internal sealed class RulesEngine
                 autorId: ultimoToque,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: state.Bola.X,
                 posY: state.Bola.Y,
                 descricao: $"Posse: {clubeNome}.",
@@ -746,6 +756,7 @@ internal sealed class RulesEngine
                 autorId: null,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: 50,
                 posY: 34,
                 descricao: "Início do segundo tempo! Os times trocam de lado.",

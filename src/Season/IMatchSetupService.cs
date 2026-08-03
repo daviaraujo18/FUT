@@ -10,5 +10,6 @@ public interface IMatchSetupService
         int partidaIndex,
         IRandomEngine seasonEngine,
         bool mandanteEhIA = false,
-        bool visitanteEhIA = false);
+        bool visitanteEhIA = false,
+        string contextoId = "");
 }

@@ -86,6 +86,39 @@ public class DraftOrchestratorTests
     private static IDraftSorter CriarSorter() => new DraftSorter();
     private static IDraftChoiceHandler CriarChoiceHandler() => new DraftChoiceHandler();
 
+    /// <summary>
+    /// Verifica que uma escolha do usuário é o candidato[0] (caminho feliz, stub sempre
+    /// retorna índice 0) OU, se divergir, que a divergência é um fallback LEGÍTIMO de RN-19:
+    /// o candidato[0] já havia sido escolhido por outro clube em uma entrada anterior do log
+    /// (débito Tarefa 6.11 — ver `iteration_6.md`, causa raiz documentada).
+    /// Assumir cegamente "sempre candidato[0]" é frágil por natureza: com pools de posição
+    /// compartilhados entre múltiplos clubes (RF-09/RN-19), uma colisão legítima pode ocorrer
+    /// para qualquer seed específica sem que isso indique um bug — mesma classe de fragilidade
+    /// já documentada nas Lições L12/L13 (`governance/lessons.md`).
+    /// </summary>
+    private static void AssertEscolhaCandidato0OuFallbackLegitimo(
+        DraftLogEntry entry,
+        IReadOnlyList<DraftLogEntry> todasAsEntradas)
+    {
+        if (entry.Escolhido.Id == entry.Candidatos[0].Id)
+            return;
+
+        var indiceDaEntrada = todasAsEntradas.ToList()
+            .FindIndex(e => e.ClubeId == entry.ClubeId && e.SlotIndex == entry.SlotIndex);
+
+        var candidato0Id = entry.Candidatos[0].Id;
+        var candidato0JaFoiEscolhidoAntes = todasAsEntradas
+            .Take(indiceDaEntrada)
+            .Any(e => e.Escolhido.Id == candidato0Id);
+
+        Assert.True(
+            candidato0JaFoiEscolhidoAntes,
+            $"Clube {entry.ClubeId}, slot {entry.SlotIndex}: escolheu candidato diferente do " +
+            $"índice 0 ({entry.Escolhido.Id}) sem que o candidato[0] ({candidato0Id}) tivesse " +
+            "sido selecionado anteriormente por outro clube — não é um fallback legítimo de RN-19, " +
+            "e portanto indica um bug real na escolha do usuário.");
+    }
+
     // ──────────────────────────────
     // Test 1: Elenco de 20 jogadores
     // ──────────────────────────────
@@ -360,9 +393,20 @@ public class DraftOrchestratorTests
         var engine = new RandomEngine(333);
         var orchestrator = new DraftOrchestrator(CriarSorter(), CriarChoiceHandler());
 
-        // Preenche o elenco do primeiro participante manualmente
-        var jogadorUnico = CriarJogador("jaPreenchido", "Ja Preenchido", Posicao.Goleiro, participantes[0].Clube.Id);
-        participantes[0].PreencherElenco(new List<Jogador> { jogadorUnico });
+        // Preenche o elenco do primeiro participante manualmente.
+        // IMPORTANTE (débito Tarefa 6.11): `Elenco.Criar` exige exatamente 20 jogadores
+        // distintos (ver `Season/Elenco.cs`) — um único jogador faz `PreencherElenco` retornar
+        // Failure ("INVALID_ELENCO_SIZE") sem nunca setar o campo interno `_elenco`, deixando o
+        // clube "não preenchido" de fato. A pré-condição pretendida por este teste (elenco já
+        // preenchido antes do Draft rodar) nunca era estabelecida, por isso o Orchestrator
+        // sempre tinha sucesso — a asserção de falha abaixo nunca podia ser exercitada de
+        // verdade. A correção usa um elenco de 20 jogadores distintos, que efetivamente
+        // preenche o clube antes do Draft.
+        var elencoPreenchido = Enumerable.Range(0, 20)
+            .Select(i => CriarJogador($"jaPreenchido{i:D2}", $"Ja Preenchido {i}", Posicao.Goleiro, participantes[0].Clube.Id))
+            .ToList();
+        var preFillResult = participantes[0].PreencherElenco(elencoPreenchido);
+        Assert.True(preFillResult.IsSuccess, "Pré-condição do teste falhou: elenco não foi preenchido antes do Draft.");
 
         // Act
         var result = orchestrator.ExecutarDraft(participantes, temporada, pool, engine);
@@ -513,16 +557,19 @@ public class DraftOrchestratorTests
         // Assert
         Assert.True(result.IsSuccess);
 
-        // O UserInputStubConsole sempre retorna 0, portanto o clube do usuário
-        // deve ter escolhido o primeiro candidato (índice 0) em cada slot.
-        var entradasDoUsuario = result.Value.Log.Entries
+        // O UserInputStubConsole sempre retorna 0, portanto o clube do usuário deve ter
+        // escolhido o primeiro candidato (índice 0) em cada slot — EXCETO quando o
+        // candidato[0] já tiver sido legitimamente escolhido por outro clube antes (RN-19,
+        // débito Tarefa 6.11: ver `AssertEscolhaCandidato0OuFallbackLegitimo`).
+        var todasAsEntradas = result.Value.Log.Entries;
+        var entradasDoUsuario = todasAsEntradas
             .Where(e => e.ClubeId == usuarioClubeId)
             .ToList();
 
         Assert.Equal(20, entradasDoUsuario.Count);
         foreach (var entry in entradasDoUsuario)
         {
-            Assert.Equal(entry.Candidatos[0].Id, entry.Escolhido.Id);
+            AssertEscolhaCandidato0OuFallbackLegitimo(entry, todasAsEntradas);
         }
     }
 
@@ -545,19 +592,23 @@ public class DraftOrchestratorTests
         // Assert
         Assert.True(result.IsSuccess);
 
-        var entradasDoUsuario = result.Value.Log.Entries
+        var todasAsEntradas = result.Value.Log.Entries;
+        var entradasDoUsuario = todasAsEntradas
             .Where(e => e.ClubeId == usuarioClubeId)
             .ToList();
 
-        // Para cada entrada, verifica que o escolhido é o primeiro candidato
+        // Para cada entrada, verifica que o escolhido é o primeiro candidato — ou, se
+        // divergir, que é um fallback legítimo de RN-19 (débito Tarefa 6.11).
         foreach (var entry in entradasDoUsuario)
         {
-            Assert.Equal(entry.Candidatos[0].Id, entry.Escolhido.Id);
+            AssertEscolhaCandidato0OuFallbackLegitimo(entry, todasAsEntradas);
         }
 
-        // Verifica também o primeiro slot explicitamente
+        // Verifica também o primeiro slot explicitamente (mesmo critério tolerante a
+        // fallback legítimo — outros clubes processados antes do clube do usuário no
+        // mesmo slot 0 também podem, em tese, colidir com o candidato[0] dele).
         var primeiroSlot = entradasDoUsuario.First(e => e.SlotIndex == 0);
-        Assert.Equal(primeiroSlot.Candidatos[0].Id, primeiroSlot.Escolhido.Id);
+        AssertEscolhaCandidato0OuFallbackLegitimo(primeiroSlot, todasAsEntradas);
     }
 
     [Fact]
@@ -650,13 +701,16 @@ public class DraftOrchestratorTests
         // Assert
         Assert.True(result.IsSuccess);
 
-        // Clube do usuário: todas as escolhas são candidato[0] (stub retorna 0)
-        var entradasUsuario = result.Value.Log.Entries
+        // Clube do usuário: todas as escolhas são candidato[0] (stub retorna 0) — exceto
+        // fallback legítimo de RN-19 quando outro clube já pegou o candidato[0] antes
+        // (débito Tarefa 6.11).
+        var todasAsEntradas = result.Value.Log.Entries;
+        var entradasUsuario = todasAsEntradas
             .Where(e => e.ClubeId == usuarioClubeId)
             .ToList();
         foreach (var entry in entradasUsuario)
         {
-            Assert.Equal(entry.Candidatos[0].Id, entry.Escolhido.Id);
+            AssertEscolhaCandidato0OuFallbackLegitimo(entry, todasAsEntradas);
         }
 
         // Clubes IA: verificamos que os clubes 1 e 2 usaram IA (não têm todas

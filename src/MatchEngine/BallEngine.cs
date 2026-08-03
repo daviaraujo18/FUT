@@ -78,6 +78,7 @@ internal sealed class BallEngine
                 autorId: null,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: novoX,
                 posY: novoY,
                 descricao: "Bola saiu de campo.",

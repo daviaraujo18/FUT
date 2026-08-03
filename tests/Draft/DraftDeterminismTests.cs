@@ -218,8 +218,21 @@ public class DraftDeterminismTests
 
         int numeroDeClubes = 5; // todos IA (sem clube de usuário)
 
-        // Mapa: clubeId → conjunto de índices escolhidos pela IA
-        var indicesPorClube = new Dictionary<ClubeParticipanteId, HashSet<int>>();
+        // Mapa: posição do clube na lista de participantes → conjunto de índices escolhidos pela IA.
+        // IMPORTANTE (débito Tarefa 6.11, causa raiz classe L14): NÃO se pode agregar por
+        // `clube.Id`/`ClubeParticipanteId`, pois esse Id é um GUID gerado via `New()` a cada
+        // chamada de `CriarCenarioDraft` (uma por seed). Usar o Id como chave faz cada seed
+        // produzir 5 chaves novas e nunca acumuladas entre si — o dicionário acaba com 100
+        // entradas (5 clubes × 20 seeds) de apenas 20 amostras cada, em vez de 5 entradas
+        // (uma por posição de clube) com as 400 amostras pretendidas (20 seeds × 20 slots).
+        // Com apenas 20 amostras, a chance de um índice específico nunca aparecer é
+        // (4/5)^20 ≈ 1,15% — pequena, mas suficiente para tornar o teste ocasionalmente
+        // flaky mesmo com a IA corretamente não enviesada (confirmado via distribuição
+        // observada: RandomEngine.NextInt(0,5) é uniforme, sem viés estrutural).
+        // A posição do clube na lista (0..4) é estável entre execuções — mesma ordem de
+        // `participantes` é preservada em `result.Value.Clubes` pelo DraftOrchestrator —
+        // por isso serve como chave estável para agregação entre seeds.
+        var indicesPorClube = new Dictionary<int, HashSet<int>>();
 
         foreach (var seed in seeds)
         {
@@ -233,10 +246,12 @@ public class DraftDeterminismTests
 
             // Para cada clube IA, coleta os índices escolhidos
             // (como não há clube de usuário, todos são IA)
-            foreach (var clube in result.Value.Clubes)
+            for (int clubeIndex = 0; clubeIndex < result.Value.Clubes.Count; clubeIndex++)
             {
-                if (!indicesPorClube.ContainsKey(clube.Id))
-                    indicesPorClube[clube.Id] = new HashSet<int>();
+                var clube = result.Value.Clubes[clubeIndex];
+
+                if (!indicesPorClube.ContainsKey(clubeIndex))
+                    indicesPorClube[clubeIndex] = new HashSet<int>();
 
                 // Obtém as entradas de log para este clube
                 var entradas = result.Value.Log.Entries
@@ -249,17 +264,18 @@ public class DraftDeterminismTests
                         .Select((j, idx) => (j, idx))
                         .First(t => t.j.Id == entry.Escolhido.Id)
                         .idx;
-                    indicesPorClube[clube.Id].Add(indice);
+                    indicesPorClube[clubeIndex].Add(indice);
                 }
             }
         }
 
-        // Verifica: para cada clube IA, todos os 5 índices (0-4) apareceram
+        // Verifica: para cada clube IA (agregado corretamente entre as 20 seeds),
+        // todos os 5 índices (0-4) apareceram ao menos uma vez em 400 escolhas.
         foreach (var kvp in indicesPorClube)
         {
             Assert.True(
                 kvp.Value.Count >= 5,
-                $"Clube {kvp.Key}: apenas {kvp.Value.Count} índices distintos " +
+                $"Clube (posição {kvp.Key}): apenas {kvp.Value.Count} índices distintos " +
                 $"({string.Join(", ", kvp.Value.OrderBy(i => i))}) em 20 seeds × 20 slots. " +
                 "Esperado: todos os 5 índices (0-4) apareçam pelo menos uma vez."
             );

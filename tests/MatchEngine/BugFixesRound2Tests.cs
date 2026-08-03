@@ -49,9 +49,9 @@ public class BugFixesRound2Tests
         SetPieceResolverType.GetMethod("Resolver",
             BindingFlags.Instance | BindingFlags.Public,
             new[] {
-                typeof(PlayerState[]), typeof(BallState), typeof(Clock), typeof(long), typeof(bool)
+                typeof(PlayerState[]), typeof(BallState), typeof(Clock), typeof(long), typeof(bool), typeof(ulong)
             })
-        ?? throw new InvalidOperationException("SetPieceResolver.Resolver(5-arg) not found");
+        ?? throw new InvalidOperationException("SetPieceResolver.Resolver(6-arg) not found");
 
     private static readonly MethodInfo CriarMatchStateMethod =
         MatchStateType.GetMethod("Criar",
@@ -226,7 +226,7 @@ public class BugFixesRound2Tests
         var bola = new BallState(102, 34, 0, 0, false, JogadorId.From("mand_0"));
 
         var resolver = Activator.CreateInstance(SetPieceResolverType)!;
-        var result = ResolverComDebugMethod.Invoke(resolver, [jogadores, bola, relogio, 60000L, true])!;
+        var result = ResolverComDebugMethod.Invoke(resolver, [jogadores, bola, relogio, 60000L, true, 0UL])!;
         var eventos = (List<EventoDePartida>)result.GetType().GetField("Item4")!.GetValue(result)!;
 
         var tdmEv = eventos.First(e => e.Tipo == TipoEvento.TiroDeMeta);

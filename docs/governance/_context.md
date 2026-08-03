@@ -1,6 +1,6 @@
 # _context.md — Governance
 
-> Gerado em: 2026-07-23 | Atualizado em: 2026-07-31 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md (symlink externo), lessons.md | Palavras: ~660
+> Gerado em: 2026-07-23 | Atualizado em: 2026-08-02 | Fontes: agent-boundaries.md, agent-governance.md, agent-system.md, chat-discipline.md, mode-control.md, operating-system.md (symlink externo), lessons.md | Palavras: ~760
 > Atualizar quando: estrutura de agentes mudar, nova regra de coordenação, mudança de modo (Pro/Fast), nova lição registrada em lessons.md
 
 ## O que esta pasta contém
@@ -48,10 +48,13 @@ Regras permanentes de governança do AI Workflow multi-agente e lições aprendi
 - **Decision system**: Option A (Simple), Option B (Balanced), Option C (Scalable).
 - **Guardian mode**: Se complexidade cresce, STOP feature work, propor cleanup arquitetural.
 
-### lessons.md (Lições Aprendidas — Sprints 1-5)
+### lessons.md (Lições Aprendidas — Sprints 1-6)
 - **Sprint 2 (Draft/Season)**: IA aleatória do Draft deve operar sobre o conjunto candidato do slot posicional, não sobre o pool global (L1); seed derivation exige identificador de contexto imutável e independente da ordem de execução (L2).
 - **Sprint 3 (Team Setup)**: alocação com constraints deve usar matching bipartido, não greedy (L3); seed precisa de teste de bit pattern, não só estatístico (L4); structs com arrays precisam validação contra `default(T)` (L5); review deve checar uso não-autorizado de `System.Random`/hash (ADR-006, L6).
 - **Gerais/Sprint 4-5**: Bug Finder adversarial é altamente eficaz e obrigatório em domínios com muitas invariantes, especialmente Match Engine (L7); quality reports versionados (v1-v5) rastreiam regressão (L8); `record struct` com campo `Dictionary<string,object>` não tem igualdade por valor — comparar campo a campo em testes de determinismo (L9).
+- **Sprint 6 (Match Engine Integração)**: `Debug.csproj` referenciado no `.sln` mas ausente do repositório até ser criado de fato — usar builds isolados por `.csproj` enquanto isso (L10); `TimestampTick` usa bases temporais distintas por tipo de evento, sem flag de 1º/2º tempo — consumidores read-only devem tratar por tipo de evento (L11); testes com seed fixo e "gates" de probabilidade em sequência são frágeis a recalibração — isolar o gate anterior com asserção explícita (L12); asserções negativas sobre ausência de evento raro em N seeds acoplam o teste a uma coincidência de calibração (L13); fixtures que geram `Guid.NewGuid()` a cada chamada para "duas execuções da mesma partida" introduzem não-determinismo artificial — gerar uma vez e reutilizar (L14); **assinantes de vida longa do `EventBus` (Stats, Debug, SeasonRecords) devem sempre segmentar por `MatchId` antes de agregar — nunca assumir log de partida única (L15, origem da ADR-009)**.
+- **Sprint 7 (Competition System) — lição de processo**: seção de "Débitos Técnicos"/DoD de `iteration_N.md` não pode afirmar "zero débito"/"100% concluído" antes de a rodada final de Bug Finder (sign-off) já ter rodado e seus achados triados — a Sprint 7 declarou "zero débito novo" no mesmo momento em que um achado 🟡 Médio real (`CalendarioBrasileiraoGenerator` com constante hardcoded) ainda estava pendente; corrigido no mesmo dia, mas o erro de sequenciamento documental é o que a lição endereça, não o bug em si (L16).
+- **Sprint 8 (Full Season Loop + Persistence) — lições de arquitetura/processo**: mecanismo pronto e testado (save/load, inclusive mata-mata) mas sem nenhum ponto de entrada de produção que o invoque (`CompositionRoot`/`Program.cs` nunca o chamam; loop de temporada continua atômico) não é débito de execução da sprint que o construiu — é sequência natural até existir um consumidor real (aqui, `Presentation.Text`, Sprint 10); deve ser registrado nomeando explicitamente a sprint futura que fechará o gap, nunca deixado como "débito genérico" (L17). Breaking change de `schemaVersion` sem migração (1→2, Tarefa 8.15) é aceitável apenas enquanto o jogo não tiver usuários reais — essa condição de expiração precisa estar registrada como política formal (addendum de ADR-003), não apenas na memória de quem decidiu (L18).
 
 ## Estado atual
 
@@ -60,7 +63,8 @@ Regras permanentes de governança do AI Workflow multi-agente e lições aprendi
 - Chat discipline: 3 chats independentes, identidade declarada no início.
 - Mode control: Pro mode para decisões, Fast mode para implementação.
 - AOS governa operating modes, cognitive loop, memory hierarchy, iteration engine.
-- ✅ Sprint 2 e Sprint 5 (Match Engine AI) executadas dentro da governança; 9 lições (L1-L9) consolidadas em `lessons.md` (atualizado 2026-07-30), cobrindo Sprints 1-5.
+- ✅ Sprints 2, 5 (Match Engine AI), 6 (Match Engine Integração), 7 (Competition System) e 8 (Full Season Loop + Persistence) executadas dentro da governança; 18 lições (L1-L18) consolidadas em `lessons.md` (atualizado 2026-08-03), cobrindo Sprints 1-8 — L16 é a primeira lição explicitamente de **processo** (disciplina documental); L17/L18 (Sprint 8) tratam sequenciamento de consumidor real e política de breaking change de schema pré-lançamento.
+- ✅ ADR-003 (Persistência) recebeu addendum em 2026-08-03: incremento de `schemaVersion` sem migração é aceitável apenas pré-lançamento — política formal registrada em `docs/architecture/decisions.md`.
 
 ## Referências para aprofundamento
 

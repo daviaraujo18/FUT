@@ -108,6 +108,7 @@ public class DeterminismoReplayTests
             var e1 = log1[i];
             var e2 = log2[i];
 
+            Assert.True(e1.MatchId == e2.MatchId, $"[{contexto}] MatchId diverge no índice {i}: {e1.MatchId} vs {e2.MatchId}.");
             Assert.True(e1.TimestampTick == e2.TimestampTick, $"[{contexto}] TimestampTick diverge no índice {i}: {e1.TimestampTick} vs {e2.TimestampTick}.");
             Assert.True(e1.Tipo == e2.Tipo, $"[{contexto}] Tipo diverge no índice {i}: {e1.Tipo} vs {e2.Tipo}.");
             Assert.True(e1.AutorId == e2.AutorId, $"[{contexto}] AutorId diverge no índice {i}.");

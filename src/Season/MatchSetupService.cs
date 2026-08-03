@@ -24,7 +24,8 @@ public sealed class MatchSetupService : IMatchSetupService
         int partidaIndex,
         IRandomEngine seasonEngine,
         bool mandanteEhIA = false,
-        bool visitanteEhIA = false)
+        bool visitanteEhIA = false,
+        string contextoId = "")
     {
         if (mandante is null)
             return Error.From("MANDANTE_NULO", "O clube mandante não pode ser nulo.");
@@ -61,7 +62,20 @@ public sealed class MatchSetupService : IMatchSetupService
             // (range exclusivo, max = int.MaxValue), zerando estruturalmente os bits 31 e 63
             // do matchSeed. Corrigido usando o range completo de int (int.MinValue..int.MaxValue),
             // que cobre todos os 32 bits de cada metade sem deixar bits estruturalmente fixos.
-            var matchEngine = seasonEngine.Derive($"match_{partidaIndex}");
+            //
+            // Mitigação de risco (Bug Finder, Sprint 6): a chave de derivação
+            // inclui um prefixo opcional `contextoId` além do `partidaIndex`.
+            // Se a mesma `seasonEngine` (mesma seed mestre) for reutilizada
+            // entre competições diferentes (ex.: Brasileirão, Copa do Brasil)
+            // com `partidaIndex` sobreposto, `contextoId` evita que ambas
+            // derivem o mesmo `MatchId`/`matchSeed` — o que reintroduziria
+            // silenciosamente os bugs de agregação cross-partida corrigidos
+            // nesta sprint. Vazio por padrão (comportamento inalterado para
+            // os chamadores atuais, que não têm hoje conceito de competição).
+            var chaveDerivacao = string.IsNullOrEmpty(contextoId)
+                ? $"match_{partidaIndex}"
+                : $"{contextoId}_match_{partidaIndex}";
+            var matchEngine = seasonEngine.Derive(chaveDerivacao);
             var high = unchecked((uint)matchEngine.NextInt(int.MinValue, int.MaxValue));
             var low = unchecked((uint)matchEngine.NextInt(int.MinValue, int.MaxValue));
             var matchSeed = ((ulong)high << 32) | low;

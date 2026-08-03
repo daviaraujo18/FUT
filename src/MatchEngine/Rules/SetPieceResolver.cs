@@ -46,7 +46,8 @@ internal sealed class SetPieceResolver
         BallState bola,
         Clock relogio,
         long timestamp,
-        bool modoDebug)
+        bool modoDebug,
+        ulong matchId = 0)
     {
         var eventos = new List<EventoDePartida>();
 
@@ -59,9 +60,9 @@ internal sealed class SetPieceResolver
         bool mandanteAtacaDireita = primeiroTempo;
 
         if (bola.Y <= CampoYMin || bola.Y >= CampoYMax)
-            return ResolverLateral(jogadores, bola, timestamp, eventos, modoDebug);
+            return ResolverLateral(jogadores, bola, timestamp, eventos, modoDebug, matchId);
 
-        return ResolverFundo(jogadores, bola, mandanteAtacaDireita, timestamp, eventos, modoDebug);
+        return ResolverFundo(jogadores, bola, mandanteAtacaDireita, timestamp, eventos, modoDebug, matchId);
     }
 
     private (SetPieceTipo Tipo, BallState NovaBola, Possession NovaPosse,
@@ -70,7 +71,8 @@ internal sealed class SetPieceResolver
         BallState bola,
         long timestamp,
         List<EventoDePartida> eventos,
-        bool modoDebug)
+        bool modoDebug,
+        ulong matchId)
     {
         double posY = bola.Y <= CampoYMin ? CampoYMin : CampoYMax;
         double posX = Math.Clamp(bola.X, CampoXMin, CampoXMax);
@@ -100,7 +102,8 @@ internal sealed class SetPieceResolver
                 ["pos_y"] = posY,
                 ["time_cobra"] = novaPosse == Possession.Mandante ? "mandante" : "visitante",
                 ["tipo_reinicio"] = "lateral"
-            } : null));
+            } : null,
+            matchId: matchId));
 
         return (SetPieceTipo.Lateral, novaBola, novaPosse, eventos);
     }
@@ -112,7 +115,8 @@ internal sealed class SetPieceResolver
         bool mandanteAtacaDireita,
         long timestamp,
         List<EventoDePartida> eventos,
-        bool modoDebug)
+        bool modoDebug,
+        ulong matchId)
     {
         int? indiceUltimoToque = EncontrarIndice(bola.UltimoToque, jogadores);
 
@@ -131,13 +135,13 @@ internal sealed class SetPieceResolver
         {
             // IFAB Leis 16/17: último toque do ATACANTE na linha de fundo do ataque
             // → TIRO DE META cobrado pelo defensor da linha.
-            return ResolverTiroDeMeta(bolaNoLadoDireito, defensorMandante, timestamp, eventos, modoDebug);
+            return ResolverTiroDeMeta(bolaNoLadoDireito, defensorMandante, timestamp, eventos, modoDebug, matchId);
         }
         else
         {
             // Último toque do DEFENSOR → ESCANTEIO para o time atacante da linha.
             return ResolverEscanteio(bola, !defensorMandante, mandanteAtacaDireita,
-                timestamp, eventos, modoDebug);
+                timestamp, eventos, modoDebug, matchId);
         }
     }
 
@@ -148,7 +152,8 @@ internal sealed class SetPieceResolver
         bool mandanteAtacaDireita,
         long timestamp,
         List<EventoDePartida> eventos,
-        bool modoDebug)
+        bool modoDebug,
+        ulong matchId)
     {
         // Escanteio é do time ATACANTE da linha de fundo onde a bola saiu (IFAB Lei 17),
         // no canto do lado que esse time ataca, no quadrante de onde a bola saiu.
@@ -174,7 +179,8 @@ internal sealed class SetPieceResolver
                 ["pos_y"] = posY,
                 ["time_cobra"] = novaPosse == Possession.Mandante ? "mandante" : "visitante",
                 ["tipo_reinicio"] = "escanteio"
-            } : null));
+            } : null,
+            matchId: matchId));
 
         return (SetPieceTipo.Escanteio, novaBola, novaPosse, eventos);
     }
@@ -185,7 +191,8 @@ internal sealed class SetPieceResolver
         bool defensorMandante,
         long timestamp,
         List<EventoDePartida> eventos,
-        bool modoDebug)
+        bool modoDebug,
+        ulong matchId)
     {
         // O defensor cobra da própria linha de fundo (a linha onde a bola saiu).
         double posX = bolaNoLadoDireito ? 95.0 : 5.0;
@@ -209,7 +216,8 @@ internal sealed class SetPieceResolver
                 ["pos_y"] = posY,
                 ["time_cobra"] = novaPosse == Possession.Mandante ? "mandante" : "visitante",
                 ["tipo_reinicio"] = "tiro_de_meta"
-            } : null));
+            } : null,
+            matchId: matchId));
 
         return (SetPieceTipo.TiroDeMeta, novaBola, novaPosse, eventos);
     }

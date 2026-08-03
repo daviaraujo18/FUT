@@ -14,7 +14,12 @@ namespace FutSimulator.Stats;
 /// </summary>
 public sealed class EstatisticaAggregator : IEventBusSubscriber
 {
+    // Protegido por _lock (Bug 1 do Bug Finder, Sprint 6): partidas paralelas
+    // (Task.WhenAll, Tarefa 6.7) publicam eventos concorrentemente a partir de
+    // múltiplas threads; List<T> não é thread-safe e perdia ~15-20% dos
+    // eventos sob publicação concorrente real.
     private readonly List<EventoDePartida> _eventosAcumulados = new();
+    private readonly object _lock = new();
     private readonly Action<EventoDePartida> _handlerEventoDePartida;
 
     public EstatisticaAggregator()
@@ -27,7 +32,7 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
     /// <see cref="IEventBus"/> até o momento (somente leitura).
     /// </summary>
     public IReadOnlyDictionary<JogadorId, EstatisticaJogador> EstatisticasJogadores =>
-        DerivarEstatisticasJogadores(_eventosAcumulados);
+        DerivarEstatisticasJogadores(ObterSnapshotEventos());
 
     /// <inheritdoc/>
     public void Subscribe(IEventBus eventBus)
@@ -46,9 +51,28 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
     /// <summary>
     /// Handler read-only: apenas acumula o evento publicado para derivação
     /// posterior. Nunca escreve de volta no barramento nem acessa o estado
-    /// interno da partida.
+    /// interno da partida. Protegido por lock — assinado por múltiplas
+    /// partidas rodando em paralelo (Tarefa 6.7, ADR-005).
     /// </summary>
-    private void OnEventoDePartida(EventoDePartida evento) => _eventosAcumulados.Add(evento);
+    private void OnEventoDePartida(EventoDePartida evento)
+    {
+        lock (_lock)
+        {
+            _eventosAcumulados.Add(evento);
+        }
+    }
+
+    /// <summary>
+    /// Cópia consistente do log acumulado até o momento, tomada sob lock,
+    /// para derivação segura fora da seção crítica.
+    /// </summary>
+    private IReadOnlyList<EventoDePartida> ObterSnapshotEventos()
+    {
+        lock (_lock)
+        {
+            return _eventosAcumulados.ToList();
+        }
+    }
 
     /// <summary>
     /// Deriva as estatísticas individuais de todos os jogadores que
@@ -71,7 +95,14 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
             throw new ArgumentOutOfRangeException(nameof(duracaoTotalMinutos), "DuracaoTotalMinutos não pode ser negativo.");
 
         var estatisticas = new Dictionary<JogadorId, EstatisticaJogador>();
-        var minutosExplicitos = new Dictionary<JogadorId, int>();
+
+        // Bug 3 (Bug Finder, Sprint 6): minutos jogados são acumulados
+        // POR PARTIDA (MatchId) e depois somados entre partidas — nunca
+        // aplicados uma única vez para o log inteiro, já que o log pode
+        // acumular eventos de múltiplas partidas de uma temporada (o
+        // EstatisticaAggregator é um IEventBusSubscriber de vida longa).
+        var minutosExplicitosPorPartida = new Dictionary<(ulong MatchId, JogadorId Jogador), int>();
+        var jogadoresPorPartida = new Dictionary<ulong, HashSet<JogadorId>>();
 
         EstatisticaJogador ObterOuCriar(JogadorId id) =>
             estatisticas.TryGetValue(id, out var existente) ? existente : EstatisticaJogador.Inicial(id);
@@ -82,12 +113,28 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
                 estatisticas[jogadorId] = EstatisticaJogador.Inicial(jogadorId);
         }
 
+        void RegistrarParticipacaoNaPartida(ulong matchId, JogadorId? id)
+        {
+            if (id is not { } jogadorId)
+                return;
+
+            if (!jogadoresPorPartida.TryGetValue(matchId, out var jogadoresDaPartida))
+            {
+                jogadoresDaPartida = new HashSet<JogadorId>();
+                jogadoresPorPartida[matchId] = jogadoresDaPartida;
+            }
+
+            jogadoresDaPartida.Add(jogadorId);
+        }
+
         foreach (var evento in eventos)
         {
             // Qualquer evento que referencie um jogador conta como participação
             // (garante ausência de estatísticas fantasmas para quem nunca aparece).
             RegistrarParticipacao(evento.AutorId);
             RegistrarParticipacao(evento.AlvoId);
+            RegistrarParticipacaoNaPartida(evento.MatchId, evento.AutorId);
+            RegistrarParticipacaoNaPartida(evento.MatchId, evento.AlvoId);
 
             switch (evento.Tipo)
             {
@@ -114,7 +161,8 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
                     double minutoSaida = evento.TimestampTick / 60000.0;
 
                     if (evento.AlvoId is { } jogadorSaida)
-                        minutosExplicitos[jogadorSaida] = (int)Math.Round(minutoSaida, MidpointRounding.AwayFromZero);
+                        minutosExplicitosPorPartida[(evento.MatchId, jogadorSaida)] =
+                            (int)Math.Round(minutoSaida, MidpointRounding.AwayFromZero);
 
                     if (evento.Metadata is { } metadata
                         && metadata.TryGetValue("jogador_entrada", out var valorEntrada)
@@ -123,25 +171,37 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
                     {
                         var jogadorEntrada = new JogadorId(guidEntrada);
                         RegistrarParticipacao(jogadorEntrada);
+                        RegistrarParticipacaoNaPartida(evento.MatchId, jogadorEntrada);
                         int minutosRestantes = (int)Math.Round(
                             Math.Max(0, duracaoTotalMinutos - minutoSaida),
                             MidpointRounding.AwayFromZero);
-                        minutosExplicitos[jogadorEntrada] = minutosRestantes;
+                        minutosExplicitosPorPartida[(evento.MatchId, jogadorEntrada)] = minutosRestantes;
                     }
 
                     break;
             }
         }
 
-        // Minutos jogados: explícitos (substituição) sobrepõem o padrão de
-        // duração total (bom senso — ainda não há substituições completas).
+        // Minutos jogados: por partida, explícitos (substituição) sobrepõem o
+        // padrão de duração total (bom senso — ainda não há substituições
+        // completas); o total do jogador é a SOMA dos minutos de cada
+        // partida em que ele participou (Bug 3) — nunca um valor fixo
+        // aplicado uma única vez ao log inteiro.
         foreach (var jogadorId in estatisticas.Keys.ToList())
         {
-            int minutos = minutosExplicitos.TryGetValue(jogadorId, out var minutosSubstituicao)
-                ? minutosSubstituicao
-                : duracaoTotalMinutos;
+            int totalMinutos = 0;
 
-            estatisticas[jogadorId] = estatisticas[jogadorId].ComMinutosJogados(minutos);
+            foreach (var (matchId, jogadoresDaPartida) in jogadoresPorPartida)
+            {
+                if (!jogadoresDaPartida.Contains(jogadorId))
+                    continue;
+
+                totalMinutos += minutosExplicitosPorPartida.TryGetValue((matchId, jogadorId), out var minutosSubstituicao)
+                    ? minutosSubstituicao
+                    : duracaoTotalMinutos;
+            }
+
+            estatisticas[jogadorId] = estatisticas[jogadorId].ComMinutosJogados(totalMinutos);
         }
 
         return estatisticas;
@@ -161,9 +221,6 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
 
         EstatisticaClube ObterOuCriar(ClubeParticipanteId id) =>
             estatisticas.TryGetValue(id, out var existente) ? existente : EstatisticaClube.Inicial(id);
-
-        ClubeParticipanteId? clubePosseAnterior = null;
-        long timestampPosseAnterior = 0;
 
         foreach (var evento in eventos)
         {
@@ -187,8 +244,45 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
                 case TipoEvento.Falta when evento.ClubeId is { } clubeFalta:
                     estatisticas[clubeFalta] = ObterOuCriar(clubeFalta).RegistrarFalta();
                     break;
+            }
+        }
 
-                case TipoEvento.Posse when evento.ClubeId is { } clubePosseAtual:
+        // Gols contra (Bug 2 — Bug Finder, Sprint 6) e Posse (Bug 4 original +
+        // achado novo de concorrência intercalada — Bug Finder, Sprint 6):
+        // ambos calculados POR PARTIDA, agrupando os eventos por MatchId
+        // (mesmo padrão) — nunca com estado "global" compartilhado entre
+        // partidas diferentes. O log pode acumular eventos de múltiplas
+        // partidas rodando em paralelo (Tarefa 6.7, ADR-005), o que faz com
+        // que eventos de MatchId distintos cheguem INTERCALADOS no log
+        // compartilhado (A, B, A, B, ...) — não apenas em blocos sequenciais
+        // (partida 1 termina, depois partida 2 começa). Um cálculo de posse
+        // com "último clube com posse"/"último timestamp" únicos e globais
+        // comparava, a cada alternância de MatchId entre eventos
+        // consecutivos, timestamps de partidas diferentes (cada uma reinicia
+        // do zero) — zerando/corrompendo silenciosamente o resultado. A
+        // correção agrupa por MatchId e processa cada partida com seu
+        // próprio estado local de posse, isolado das demais.
+        var eventosPorPartida = eventos.GroupBy(e => e.MatchId).ToList();
+        foreach (var grupoPartida in eventosPorPartida)
+        {
+            ClubeParticipanteId? clubePosseAnterior = null;
+            long timestampPosseAnterior = 0;
+            EventoDePartida? ultimoEventoDaPartida = null;
+
+            // Ordenação defensiva por TimestampTick (hardening preventivo,
+            // Sprint 6): o cálculo de posse depende de processar os eventos
+            // em ordem cronológica dentro de cada partida. Hoje o log chega
+            // sempre na ordem correta (laço síncrono único por partida),
+            // mas a função é pública/pura e pode vir a ser alimentada por
+            // logs de persistência, replay ou merge de múltiplas fontes,
+            // onde a ordem de chegada pode não coincidir com a ordem
+            // cronológica — nesse caso, um evento de fechamento (ex.:
+            // ApitoFinal) chegando antes de um evento intermediário de
+            // Posse zerava/corrompia silenciosamente o segmento pendente.
+            foreach (var evento in grupoPartida.OrderBy(e => e.TimestampTick))
+            {
+                if (evento.Tipo == TipoEvento.Posse && evento.ClubeId is { } clubePosseAtual)
+                {
                     if (clubePosseAnterior is { } anterior)
                     {
                         long ticks = evento.TimestampTick - timestampPosseAnterior;
@@ -198,33 +292,42 @@ public sealed class EstatisticaAggregator : IEventBusSubscriber
 
                     clubePosseAnterior = clubePosseAtual;
                     timestampPosseAnterior = evento.TimestampTick;
-                    break;
+                }
+
+                ultimoEventoDaPartida = evento;
+            }
+
+            // Fecha o segmento de posse pendente no último evento DESTA
+            // partida (nunca no último evento do log inteiro, nem no
+            // primeiro evento de outra partida — o que geraria delta
+            // negativo ou misturaria bases de tempo diferentes).
+            if (clubePosseAnterior is { } clubeFechamento && ultimoEventoDaPartida is { } ultimo)
+            {
+                long ticksFechamento = ultimo.TimestampTick - timestampPosseAnterior;
+                if (ticksFechamento > 0)
+                    estatisticas[clubeFechamento] = ObterOuCriar(clubeFechamento).AcumularPosse(ticksFechamento);
             }
         }
 
-        // Fecha o último segmento de posse até o último evento do log.
-        if (clubePosseAnterior is { } clubeFinal && eventos.Count > 0)
+        foreach (var grupoPartida in eventosPorPartida)
         {
-            long ticksFinais = eventos[^1].TimestampTick - timestampPosseAnterior;
-            if (ticksFinais > 0)
-                estatisticas[clubeFinal] = ObterOuCriar(clubeFinal).AcumularPosse(ticksFinais);
-        }
+            var clubesDaPartida = grupoPartida
+                .Where(e => e.ClubeId is not null)
+                .Select(e => e.ClubeId!.Value)
+                .Distinct()
+                .ToList();
 
-        // Gols contra: em uma partida de dois clubes, o gol de um é o gol
-        // contra do outro. Cálculo feito por diferença sobre o log completo,
-        // preservando idempotência (nenhum estado externo é necessário).
-        var clubes = estatisticas.Keys.ToList();
-        foreach (var clubeId in clubes)
-        {
-            int golsSofridos = clubes
-                .Where(outroId => !outroId.Equals(clubeId))
-                .Sum(outroId => estatisticas[outroId].GolsPro);
-
-            estatisticas[clubeId] = estatisticas[clubeId].ComGolsContra(golsSofridos);
+            foreach (var eventoGol in grupoPartida.Where(e => e.Tipo == TipoEvento.Gol && e.ClubeId is not null))
+            {
+                var clubeMarcador = eventoGol.ClubeId!.Value;
+                foreach (var outroClube in clubesDaPartida.Where(c => !c.Equals(clubeMarcador)))
+                    estatisticas[outroClube] = estatisticas[outroClube].RegistrarGolContra();
+            }
         }
 
         // Posse aproximada: percentual sobre o total de ticks acumulados por
         // todos os clubes com pelo menos uma janela de posse detectada.
+        var clubes = estatisticas.Keys.ToList();
         long totalTicks = estatisticas.Values.Sum(e => e.PosseTicksAcumulados);
         if (totalTicks > 0)
         {

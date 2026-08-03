@@ -108,16 +108,25 @@ Instância viva de um `CompetitionConfig` na `Temporada`.
 - Nome (grupos, oitavas, quartas, semi, final, ou simplesmente "pontos corridos").
 - Ordem, regras específicas (herdadas ou sobrescritas do `CompetitionConfig`).
 - Lista de `Rodada` ou `Confronto`.
+- **Confirmado na Sprint 7** (`CompetitionSystem/Fase.cs`, Tarefa 7.1): referencia o `World.CompetitionConfig` de origem por objeto (nunca nome/formato hardcoded); expõe `Rodadas` mutável apenas via `AdicionarRodada`. **Padrão estrutural confirmado nas Tarefas 7.3/7.4/7.14** (avaliado pelo CTO ao fechar a sprint — não promovido a ADR por ser um detalhe de modelagem local, não uma decisão de infraestrutura cross-cutting): fases de mata-mata subsequentes à primeira são criadas **estruturalmente** (nome, índice, referência ao `CompetitionConfig`) no momento da geração do calendário, mas permanecem **sem `Rodada`s** até que os classificados reais da fase anterior existam — só então a Tarefa 7.14 (`CompetitionOrquestrador.AvancarFaseMataMata`) as popula via `Fase.AdicionarRodada`, pareando os classificados reais (nunca um sorteio pré-definido). Isso evita tanto sortear confrontos "no vácuo" quanto redesenhar `Fase` a cada avanço.
 
 ### 4.3 `Rodada`
 - Conjunto de partidas simultâneas dentro de uma fase de pontos corridos ou fase de grupos.
 - Número da rodada, data lógica.
+- **Confirmado na Sprint 7** (`CompetitionSystem/Rodada.cs`, Tarefa 7.1): valida por construção a ausência de clube duplicado (mandante ou visitante) entre todos os seus `Confronto`s — pré-condição que torna segura a execução paralela dos confrontos de uma mesma rodada (`RodadaOrquestrador`, Tarefa 7.13, reaproveitando o padrão de `Task.WhenAll` da Tarefa 6.7/ADR-005).
 
 ### 4.4 `Confronto`
-Usado em mata-mata.
-- Agrega partida de ida + volta (ou jogo único, dependendo da fase).
-- Aplica `KnockoutRules` do `CompetitionConfig` para desempate.
-- Produz um classificado.
+Usado tanto em pontos corridos (par de clubes de uma rodada) quanto como base do mata-mata.
+- Identidade imutável (mandante, visitante, competição, fase, rodada); placar/status (`agendado`/`em_andamento`/`encerrado`) mutável exclusivamente via `RegistrarResultado(MatchResult)`.
+- Aplica `KnockoutRules` do `CompetitionConfig` para desempate (via `ConfrontoMataMata`, ver 4.5).
+- Produz um classificado (em mata-mata) ou contribui pontos à `Classificação` (em pontos corridos, via `Stats.ClassificacaoCalculator`).
+- **Confirmado na Sprint 7** (`CompetitionSystem/Confronto.cs`, Tarefa 7.1).
+
+### 4.5 `ConfrontoMataMata`
+Agrega o par ida+volta (ou jogo único) de um confronto eliminatório sobre dois `Confronto`s de pontos corridos, aplicando `KnockoutRules` para desempate.
+- **Introduzido na Sprint 7** (`CompetitionSystem/ConfrontoMataMata.cs`, Tarefa 7.10): `PlacarAgregado()` soma os dois jogos com o mando do segundo invertido — gol fora de casa nunca é critério de desempate (RN-22), garantido por construção (a soma direta já elimina qualquer tratamento especial ao gol marcado fora, não por exclusão de código).
+- Suporta fase configurada como jogo único (`jogoUnico=true` no construtor) sem forçar o modelo de ida/volta.
+- Em caso de empate agregado, `EmpateAgregado()`/`Classificado() == null` sinalizam o `MataMataOrquestrador` (Tarefa 7.11) a acionar a `MatchEngine` real (`KnockoutRulesHandler`, já existente desde a Sprint 5) via `MatchSetupRequest` com `KnockoutRules` ativo — o `CompetitionSystem` nunca reimplementa prorrogação/pênaltis, apenas interpreta o `MatchResult` retornado (`PlacarPenaltis` quando decidido nos pênaltis) e registra o classificado via `RegistrarClassificadoPorDesempate`.
 
 ---
 
@@ -142,6 +151,7 @@ Estado completo da partida em execução. **Única fonte de verdade** durante a 
 ### 5.3 `EventoDePartida`
 Unidade atômica registrada pela Match Engine.
 - Tipo (passe, condução, drible, chute, gol, falta, cartão, escanteio, lateral, tiro de meta, impedimento, substituição, penalti, início de tempo, fim de tempo, apito final).
+- `MatchId` — identificador estável da partida de origem (adicionado na Sprint 6; ver ADR-009). Todo consumidor de vida longa do `EventBus` (Stats, Debug, qualquer assinante futuro que acumule eventos além de uma única partida) **deve** segmentar por este campo antes de agregar — nunca assumir que o log acumulado pertence a uma única partida.
 - Timestamp lógico.
 - Jogador(es) envolvidos.
 - Coordenadas.
@@ -248,3 +258,5 @@ Clube (permanente, mundo)
 
 - `MatchState`, `BallState`, `PlayerStates` **não** são persistidos. Existem apenas em memória durante a execução da partida. Save/load respeita fronteira entre partidas (NFR-08).
 - Log de `EventoDePartida` **é** persistido junto com a `Partida` — é o registro histórico da narrativa.
+
+**Nota (2026-08-03, CTO, fechamento da Sprint 8):** os tipos de `Persistence` (`SeasonSnapshot`, `TemporadaSnapshot`, `ClubeParticipanteSnapshot`, `ConfrontoMataMataSnapshot`, `CalendarioOrquestracaoSnapshot`, etc., `schemaVersion` 2) foram deliberadamente **não** promovidos a novas entidades/seções deste modelo. São DTOs de serialização — projeções 1:1 (ou próximas disso) das entidades de domínio já descritas nas seções 3-6, existindo apenas para satisfazer a fronteira de `System.Text.Json`/ADR-003 (ex.: não referenciar `MatchEngine.Score`, reidratar `Guid`s fortemente tipados). Não introduzem nenhum conceito de negócio novo. Documentá-los aqui duplicaria o modelo sem agregar entendimento de domínio; seu detalhamento correto é o próprio código de `src/Persistence/` e as Linhas do Tempo das Tarefas 8.7-8.9/correção da Tarefa 8.15 em `docs/progress/iteration_8.md`.

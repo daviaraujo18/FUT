@@ -67,6 +67,13 @@ Registro de ADRs (Architecture Decision Records). Cada decisão relevante da arq
   - **SQLite/banco relacional** — descartada. Over-engineering para um save que é essencialmente um único agregado de estado por temporada, não um conjunto de queries relacionais; adiciona dependência e complexidade de migração sem benefício real, e é menos natural para a exigência de "save auto-suficiente" (NFR-09) do que um documento único.
   - **Serialização binária proprietária** — descartada como padrão. Prejudica inspecionabilidade/debug (RF-28/29 exigem explicabilidade) e diverge da cultura de dados abertos já adotada para os dados de mundo (JSON/CSV externos).
 
+**Addendum (2026-08-03, registrado pelo CTO ao fechamento da Sprint 8) — Política de breaking change de `schemaVersion` pré-lançamento:**
+
+- **Contexto**: na Tarefa 8.15 (correção pós-Bug Finder), `SchemaVersion.Atual` avançou de 1 para 2 para cobrir estado de mata-mata (`ConfrontoMataMata`) e cursores de `SeasonCalendario` que a versão 1 não persistia. Nenhuma migração automática de versão 1 → 2 foi implementada; saves da versão 1 são rejeitados explicitamente no load (fail-fast, comportamento já previsto por esta ADR). Essa foi a primeira mudança real de `schemaVersion` do projeto e estabelece um precedente que precisa ficar explícito, não implícito.
+- **Decisão**: enquanto o Fut Simulator não tiver usuários reais em produção (jogo não lançado, nenhum save de usuário externo em risco), incrementar `schemaVersion` **sem** escrever código de migração é uma prática aceitável e deliberada — o custo de manter compatibilidade retroativa de um formato de save que ainda está estabilizando é maior que o benefício, dado que o único efeito de uma versão incompatível é "saves antigos de teste/desenvolvimento precisam ser recriados". Esta prática **deixa de ser aceitável a partir do momento em que o jogo tiver uma release distribuída para usuários reais** — a partir desse marco, todo incremento de `schemaVersion` exige uma estratégia de migração (script de migração explícito, ou best-effort de campos ausentes com defaults documentados) como parte do mesmo PR/tarefa que altera o schema, nunca como débito adiado.
+- **Consequências**: nenhuma ação imediata necessária (o projeto ainda está pré-lançamento). Este addendum existe para não deixar essa transição de política implícita — quando o `project-planner`/CTO planejar a sprint que prepara o primeiro lançamento/release do jogo, a introdução de uma estratégia de migração de `schemaVersion` deve ser adicionada explicitamente ao escopo dessa sprint (ver também lição L17 em `governance/lessons.md`).
+- **Alternativas consideradas**: implementar migração de schema desde já (versão 1 → 2) — descartada por over-engineering; não há saves reais a proteger ainda, e o formato de save provavelmente sofrerá outras mudanças estruturais antes do lançamento (ex.: Sprint 9, `SeasonRecords`).
+
 ---
 
 ## ADR-004 — Formato dos dados externos (mundo: clubes, jogadores, estádios, competições)
@@ -125,8 +132,27 @@ Registro de ADRs (Architecture Decision Records). Cada decisão relevante da arq
 
 ---
 
+## ADR-009 — `MatchId` como campo estrutural de `EventoDePartida`/`MatchState`
+
+- **Data**: 2026-08-02
+- **Status**: aceita
+- **Contexto**: Na Sprint 6, rodadas sucessivas de Bug Finder sobre os módulos `Stats` e `Debug` (assinantes read-only de vida longa do `IEventBus`, ADR-007) descobriram uma classe recorrente de bug: `EstatisticaAggregator`, `ClassificacaoCalculator` e `DebugInspector` assumiam implicitamente que o log de eventos acumulado pertencia a **uma única partida**. Essa premissa se rompe estruturalmente assim que o mesmo assinante sobrevive a múltiplas partidas — cenário real desde que a Tarefa 6.7 (ADR-005) provou execução paralela de partidas de uma rodada via `Task.WhenAll`. Os sintomas incluíram: gols contra incorretos com 3+ clubes/2+ partidas, minutos jogados travados em 90 (nunca somados entre partidas), posse perdida ou zerada na fronteira/intercalação entre partidas concorrentes, e decisões de Utility AI de partidas distintas misturadas nas consultas do `DebugInspector`. Não era um bug pontual — era a ausência de um identificador de partida em `EventoDePartida`, o único tipo que os módulos consumidores (RN-09) têm permissão de enxergar.
+- **Decisão**: Adicionado o campo `MatchId` (`ulong`) a `EventoDePartida` e a `MatchState`, reaproveitando o `MatchSeed` já existente em `MatchSetupRequest` (descartada a alternativa de introduzir um novo `Guid` por partida) — `MatchSeed` já satisfaz a lição L2 (`governance/lessons.md`): identificador estável, independente da ordem de execução, sem mecanismo de geração novo. `MatchId` foi adicionado como último parâmetro do construtor de `EventoDePartida`, com valor padrão `0`, para não quebrar nenhum dos ~44 pontos de construção pré-existentes; os ~24 pontos de construção em código de produção (`MatchController`, `RulesEngine`, `BallEngine`, `KnockoutRulesHandler`, `Rules/SetPieceResolver`) foram atualizados para propagar `state.MatchId`. `MatchSetupService.PrepararPartida` ganhou também um parâmetro opcional `contextoId` para prevenir colisão de `MatchId` entre competições diferentes que eventualmente reutilizem o mesmo índice de partida sob a mesma seed mestre. Toda a cadeia de agregação (`EstatisticaAggregator`, `ClassificacaoCalculator`, `DebugInspector`) e a suíte de replay/determinismo (`AssertLogsIdenticos`) foram atualizadas para segmentar/validar por `MatchId`.
+- **Consequências**:
+  - `EventoDePartida` deixa de ser "opaco quanto à partida de origem" — qualquer novo assinante de vida longa do `EventBus` (futuras Sprints — ex.: SeasonRecords completo na Sprint 9) tem, desde já, um campo confiável para segmentar agregação por partida, evitando reintroduzir a mesma classe de bug.
+  - Estabelece um contrato implícito daqui em diante: **todo módulo que consome `EventoDePartida` via `IEventBus` de forma acumulativa/plurianual (mais de uma partida no mesmo assinante) deve agrupar por `MatchId` antes de agregar qualquer estatística que dependa de estado/ordem entre eventos** (gols contra, minutos, posse, decisões por tick). Registrado também como lição em `governance/lessons.md` (L15).
+  - Mudança estrutural de baixo risco de regressão (parâmetro opcional com default, compatível com todas as chamadas existentes) mas de alta superfície (~24 pontos de produção tocados) — justifica registro formal como ADR em vez de tratar como detalhe de implementação de uma tarefa isolada.
+  - Não invalida nem substitui ADR-005 (paralelismo) ou ADR-007 (Event Bus) — é um refinamento que torna a combinação dos dois (assinantes de vida longa + partidas paralelas) segura.
+- **Alternativas consideradas**:
+  - **Não persistir `MatchId` em `EventoDePartida`; exigir que cada assinante seja recriado por partida** — descartada. Contradiz o desenho já estabelecido de `Stats`/`Debug` como assinantes de vida longa (natural para agregação de temporada, ex. Classificação/SeasonRecords) e apenas empurraria a responsabilidade de rastrear a partida para fora do domínio, sem ganho.
+  - **`Guid` novo gerado por partida como identificador** — descartada em favor de reaproveitar `MatchSeed`, que já é estável e determinístico por construção (L2), evitando introduzir uma segunda fonte de identidade de partida.
+  - **Inserir `MatchId` como parâmetro obrigatório no meio da assinatura existente** — descartada; parâmetro opcional ao final com default preserva compatibilidade binária/de código com todos os ~44 pontos de construção pré-existentes, reduzindo o raio de explosão da mudança.
+
+---
+
 ## Decisões pendentes conhecidas (fora do escopo desta sessão)
 
 - Confirmação de suporte a CSV como formato de dado adicional (ADR-004, em aberto).
 - Ativação de fato do paralelismo de rodada vs. manter sequencial (ADR-005 — depende de benchmark).
 - Estrutura exata de pastas de save no sistema de arquivos do usuário (detalhe de implementação, não arquitetural).
+- Estratégia de migração de `schemaVersion` (ADR-003, addendum 2026-08-03) — permanece deliberadamente não implementada até a sprint de preparação do primeiro lançamento do jogo; não é um débito, é uma política registrada.

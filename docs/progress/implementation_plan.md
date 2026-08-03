@@ -59,9 +59,9 @@ gantt
 | 3 | Team Setup (Formacao + Escalacao + TeamIdentity) | Epico 3 | Concluída | `iteration_3.md` |
 | 4 | Match Engine Core (MatchState + tick loop + Rules basicas) | Epico 4 | Concluída | `iteration_4.md` |
 | 5 | Match Engine AI (Utility AI + Probability Engine + Rules completas) | Epico 4 | Concluída | `iteration_5.md` |
-| 6 | Match Engine Integracao (EventBus + Stats + Debug + determinismo) | Epico 4 | Planejada | `iteration_6.md` |
-| 7 | Competition System (calendario + Classificacao + KnockoutRules) | Epico 5 | Planejada | `iteration_7.md` |
-| 8 | Full Season Loop + Persistence (save/load + end-to-end headless) | Epico 6 | Planejada | `iteration_8.md` |
+| 6 | Match Engine Integracao (EventBus + Stats + Debug + determinismo) | Epico 4 | Concluída | `iteration_6.md` |
+| 7 | Competition System (calendario + Classificacao + KnockoutRules) | Epico 5 | Concluída | `iteration_7.md` |
+| 8 | Full Season Loop + Persistence (save/load + end-to-end headless) | Epico 6 | Concluída | `iteration_8.md` |
 | 9 | Estatisticas Finais + Encerramento de Temporada | Epico 6 | Planejada | `iteration_9.md` |
 | 10 | Presentation.Text (modo texto + input do usuario) | Epico 7 | Planejada | `iteration_10.md` |
 | 11 | Presentation.TwoD (MonoGame — ADR-002) | Epico 7 | Planejada | `iteration_11.md` |

@@ -12,8 +12,13 @@ namespace FutSimulator.Stats;
 /// </summary>
 public sealed class ClassificacaoCalculator : IEventBusSubscriber
 {
+    // Protegido por _lock (Bug 1 do Bug Finder, Sprint 6): mesmo risco de
+    // corrupção sob concorrência do EstatisticaAggregator — partidas
+    // paralelas (Task.WhenAll, Tarefa 6.7) publicam eventos concorrentemente
+    // a partir de múltiplas threads; Dictionary<TKey,TValue> não é thread-safe.
     private readonly Dictionary<ClubeParticipanteId, Classificacao> _classificacoes = new();
     private readonly Dictionary<ClubeParticipanteId, int> _golsAoVivo = new();
+    private readonly object _lock = new();
     private readonly Action<EventoDePartida> _handlerEventoDePartida;
 
     public ClassificacaoCalculator()
@@ -23,8 +28,18 @@ public sealed class ClassificacaoCalculator : IEventBusSubscriber
 
     /// <summary>
     /// Classificação atual de todos os clubes já processados, somente leitura.
+    /// Retorna uma cópia consistente tomada sob lock.
     /// </summary>
-    public IReadOnlyDictionary<ClubeParticipanteId, Classificacao> Classificacoes => _classificacoes;
+    public IReadOnlyDictionary<ClubeParticipanteId, Classificacao> Classificacoes
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return new Dictionary<ClubeParticipanteId, Classificacao>(_classificacoes);
+            }
+        }
+    }
 
     /// <inheritdoc/>
     public void Subscribe(IEventBus eventBus)
@@ -50,7 +65,10 @@ public sealed class ClassificacaoCalculator : IEventBusSubscriber
         if (evento.Tipo != TipoEvento.Gol || evento.ClubeId is not { } clubeId)
             return;
 
-        _golsAoVivo[clubeId] = _golsAoVivo.GetValueOrDefault(clubeId) + 1;
+        lock (_lock)
+        {
+            _golsAoVivo[clubeId] = _golsAoVivo.GetValueOrDefault(clubeId) + 1;
+        }
     }
 
     /// <summary>
@@ -91,10 +109,13 @@ public sealed class ClassificacaoCalculator : IEventBusSubscriber
         var golsMandante = resultado.PlacarFinal.Mandante;
         var golsVisitante = resultado.PlacarFinal.Visitante;
 
-        var classificacaoMandante = _classificacoes.GetValueOrDefault(mandanteId, Classificacao.Inicial(mandanteId));
-        var classificacaoVisitante = _classificacoes.GetValueOrDefault(visitanteId, Classificacao.Inicial(visitanteId));
+        lock (_lock)
+        {
+            var classificacaoMandante = _classificacoes.GetValueOrDefault(mandanteId, Classificacao.Inicial(mandanteId));
+            var classificacaoVisitante = _classificacoes.GetValueOrDefault(visitanteId, Classificacao.Inicial(visitanteId));
 
-        _classificacoes[mandanteId] = classificacaoMandante.RegistrarPartida(golsMandante, golsVisitante);
-        _classificacoes[visitanteId] = classificacaoVisitante.RegistrarPartida(golsVisitante, golsMandante);
+            _classificacoes[mandanteId] = classificacaoMandante.RegistrarPartida(golsMandante, golsVisitante);
+            _classificacoes[visitanteId] = classificacaoVisitante.RegistrarPartida(golsVisitante, golsMandante);
+        }
     }
 }

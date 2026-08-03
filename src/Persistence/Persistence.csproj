@@ -8,5 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\World\World.csproj" />
+    <ProjectReference Include="..\Season\Season.csproj" />
+    <ProjectReference Include="..\CompetitionSystem\CompetitionSystem.csproj" />
+    <ProjectReference Include="..\Stats\Stats.csproj" />
   </ItemGroup>
 </Project>

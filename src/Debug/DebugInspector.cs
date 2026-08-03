@@ -18,6 +18,7 @@ public readonly record struct AcaoCandidataScore(string Acao, double Score);
 /// o fator dominante e o atributo-chave associado (RF-28, RN-05).
 /// </summary>
 public sealed record DecisaoDebugInfo(
+    ulong MatchId,
     long TimestampTick,
     TipoEvento TipoEvento,
     JogadorId? AutorId,
@@ -67,7 +68,12 @@ public sealed class DebugInspector : IEventBusSubscriber
     private const string ChaveFatoresDominantes = "fatores_dominantes";
     private const string ChaveAtributoChave = "atributo_chave";
 
+    // Protegido por _lock (Bug 1 do Bug Finder, Sprint 6): mesmo risco de
+    // corrupção sob concorrência do EstatisticaAggregator/ClassificacaoCalculator
+    // — partidas paralelas (Task.WhenAll, Tarefa 6.7) publicam eventos
+    // concorrentemente a partir de múltiplas threads; List<T> não é thread-safe.
     private readonly List<EventoDePartida> _eventosAcumulados = new();
+    private readonly object _lock = new();
     private readonly Action<EventoDePartida> _handlerEventoDePartida;
 
     public DebugInspector()
@@ -80,7 +86,7 @@ public sealed class DebugInspector : IEventBusSubscriber
     /// metadados de decisão da Utility AI — ou seja, se a partida foi
     /// executada com <c>modoDebug = true</c>.
     /// </summary>
-    public bool ModoDebugAtivo => _eventosAcumulados.Any(TemMetadataDeDecisao);
+    public bool ModoDebugAtivo => ObterSnapshotEventos().Any(TemMetadataDeDecisao);
 
     /// <inheritdoc/>
     public void Subscribe(IEventBus eventBus)
@@ -101,28 +107,62 @@ public sealed class DebugInspector : IEventBusSubscriber
     /// posterior. Nunca escreve de volta no barramento nem acessa o estado
     /// interno da partida.
     /// </summary>
-    private void OnEventoDePartida(EventoDePartida evento) => _eventosAcumulados.Add(evento);
+    private void OnEventoDePartida(EventoDePartida evento)
+    {
+        lock (_lock)
+        {
+            _eventosAcumulados.Add(evento);
+        }
+    }
+
+    /// <summary>
+    /// Cópia consistente do log acumulado até o momento, tomada sob lock,
+    /// para derivação segura fora da seção crítica.
+    /// </summary>
+    private IReadOnlyList<EventoDePartida> ObterSnapshotEventos()
+    {
+        lock (_lock)
+        {
+            return _eventosAcumulados.ToList();
+        }
+    }
 
     /// <summary>
     /// Consulta todas as decisões inspecionáveis acumuladas até o momento.
     /// </summary>
-    public DebugConsultaResultado ConsultarTodasDecisoes()
+    /// <param name="matchId">
+    /// Quando informado, restringe a consulta às decisões da partida
+    /// identificada (Bug 🟠 do Bug Finder, Sprint 6: um único
+    /// <see cref="DebugInspector"/> assinado a múltiplas partidas
+    /// concorrentes — <c>Task.WhenAll</c>, Tarefa 6.7 — acumula decisões de
+    /// todas elas; sem esse filtro, as consultas misturam partidas
+    /// diferentes de forma lógica, mesmo com o log tecnicamente correto e
+    /// protegido por lock contra corrupção de <c>List&lt;T&gt;</c>).
+    /// </param>
+    public DebugConsultaResultado ConsultarTodasDecisoes(ulong? matchId = null)
     {
-        if (!ModoDebugAtivo)
+        var snapshot = FiltrarPorPartida(ObterSnapshotEventos(), matchId);
+        if (!snapshot.Any(TemMetadataDeDecisao))
             return DebugConsultaResultado.Indisponivel();
 
-        return DebugConsultaResultado.ComDados(DerivarDecisoes(_eventosAcumulados));
+        return DebugConsultaResultado.ComDados(DerivarDecisoes(snapshot));
     }
 
     /// <summary>
     /// Consulta decisões inspecionáveis de um jogador específico (por autor).
     /// </summary>
-    public DebugConsultaResultado ConsultarPorJogador(JogadorId jogadorId)
+    /// <param name="jogadorId">Identificador do jogador autor da decisão.</param>
+    /// <param name="matchId">
+    /// Quando informado, restringe a consulta às decisões da partida
+    /// identificada (isolamento por partida — ver <see cref="ConsultarTodasDecisoes"/>).
+    /// </param>
+    public DebugConsultaResultado ConsultarPorJogador(JogadorId jogadorId, ulong? matchId = null)
     {
-        if (!ModoDebugAtivo)
+        var snapshot = FiltrarPorPartida(ObterSnapshotEventos(), matchId);
+        if (!snapshot.Any(TemMetadataDeDecisao))
             return DebugConsultaResultado.Indisponivel();
 
-        var decisoes = DerivarDecisoes(_eventosAcumulados)
+        var decisoes = DerivarDecisoes(snapshot)
             .Where(d => d.AutorId == jogadorId)
             .ToList();
 
@@ -133,12 +173,20 @@ public sealed class DebugInspector : IEventBusSubscriber
     /// Consulta decisões inspecionáveis registradas em um tick específico
     /// (<see cref="EventoDePartida.TimestampTick"/>).
     /// </summary>
-    public DebugConsultaResultado ConsultarPorTick(long timestampTick)
+    /// <param name="timestampTick">Tick de referência.</param>
+    /// <param name="matchId">
+    /// Quando informado, restringe a consulta às decisões da partida
+    /// identificada (isolamento por partida — ver <see cref="ConsultarTodasDecisoes"/>).
+    /// Sem esse filtro, duas partidas concorrentes podem ter decisões no
+    /// mesmo tick relativo, retornando decisões misturadas de ambas.
+    /// </param>
+    public DebugConsultaResultado ConsultarPorTick(long timestampTick, ulong? matchId = null)
     {
-        if (!ModoDebugAtivo)
+        var snapshot = FiltrarPorPartida(ObterSnapshotEventos(), matchId);
+        if (!snapshot.Any(TemMetadataDeDecisao))
             return DebugConsultaResultado.Indisponivel();
 
-        var decisoes = DerivarDecisoes(_eventosAcumulados)
+        var decisoes = DerivarDecisoes(snapshot)
             .Where(d => d.TimestampTick == timestampTick)
             .ToList();
 
@@ -150,19 +198,48 @@ public sealed class DebugInspector : IEventBusSubscriber
     /// nome informado (ex.: "Passe", "Finalizar"), sem diferenciar
     /// maiúsculas/minúsculas.
     /// </summary>
-    public DebugConsultaResultado ConsultarPorTipoAcao(string acaoEscolhida)
+    /// <param name="acaoEscolhida">Nome da ação vencedora.</param>
+    /// <param name="matchId">
+    /// Quando informado, restringe a consulta às decisões da partida
+    /// identificada (isolamento por partida — ver <see cref="ConsultarTodasDecisoes"/>).
+    /// </param>
+    public DebugConsultaResultado ConsultarPorTipoAcao(string acaoEscolhida, ulong? matchId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(acaoEscolhida);
 
-        if (!ModoDebugAtivo)
+        var snapshot = FiltrarPorPartida(ObterSnapshotEventos(), matchId);
+        if (!snapshot.Any(TemMetadataDeDecisao))
             return DebugConsultaResultado.Indisponivel();
 
-        var decisoes = DerivarDecisoes(_eventosAcumulados)
+        var decisoes = DerivarDecisoes(snapshot)
             .Where(d => string.Equals(d.AcaoEscolhida, acaoEscolhida, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         return DebugConsultaResultado.ComDados(decisoes);
     }
+
+    /// <summary>
+    /// Consulta todas as decisões inspecionáveis de uma única partida,
+    /// isolando-as de quaisquer outras partidas concorrentes cujos eventos
+    /// tenham sido acumulados pelo mesmo <see cref="DebugInspector"/> (Bug 🟠,
+    /// Bug Finder Sprint 6 — atalho equivalente a
+    /// <c>ConsultarTodasDecisoes(matchId)</c>, com nome explícito para o
+    /// caso de uso mais comum de inspeção por partida).
+    /// </summary>
+    public DebugConsultaResultado ConsultarPorPartida(ulong matchId) =>
+        ConsultarTodasDecisoes(matchId);
+
+    /// <summary>
+    /// Filtra o snapshot de eventos por <see cref="EventoDePartida.MatchId"/>
+    /// quando um <paramref name="matchId"/> é informado; caso contrário,
+    /// retorna o snapshot completo (comportamento de compatibilidade para
+    /// uso com uma única partida).
+    /// </summary>
+    private static IReadOnlyList<EventoDePartida> FiltrarPorPartida(
+        IReadOnlyList<EventoDePartida> eventos, ulong? matchId) =>
+        matchId is { } id
+            ? eventos.Where(e => e.MatchId == id).ToList()
+            : eventos;
 
     private static bool TemMetadataDeDecisao(EventoDePartida evento) =>
         evento.Metadata is not null && evento.Metadata.ContainsKey(ChaveCandidatos);
@@ -185,6 +262,7 @@ public sealed class DebugInspector : IEventBusSubscriber
             string atributoChave = ExtrairString(metadata, ChaveAtributoChave);
 
             decisoes.Add(new DecisaoDebugInfo(
+                evento.MatchId,
                 evento.TimestampTick,
                 evento.Tipo,
                 evento.AutorId,

@@ -344,6 +344,7 @@ internal sealed class MatchController
             autorId: null,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: 50,
             posY: 34,
             descricao: "Início da prorrogação!",
@@ -380,6 +381,7 @@ internal sealed class MatchController
             autorId: null,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: 50,
             posY: 34,
             descricao: "Fim da prorrogação!",
@@ -515,6 +517,7 @@ internal sealed class MatchController
             autorId: jogador.Id,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: state.Bola.X,
             posY: state.Bola.Y,
             descricao: isMandante
@@ -593,6 +596,7 @@ internal sealed class MatchController
             autorId: jogador.Id,
             alvoId: null,
             clubeId: null,
+            matchId: state.MatchId,
             posX: state.Bola.X,
             posY: state.Bola.Y,
             descricao: isMandante
@@ -622,6 +626,7 @@ internal sealed class MatchController
                 autorId: jogador.Id,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: state.Bola.X,
                 posY: state.Bola.Y,
                 descricao: golMandante
@@ -654,6 +659,7 @@ internal sealed class MatchController
                 autorId: null,
                 alvoId: null,
                 clubeId: null,
+                matchId: state.MatchId,
                 posX: BolaCentroX,
                 posY: BolaCentroY,
                 descricao: "Reinício após gol.",

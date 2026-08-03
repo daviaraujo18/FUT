@@ -26,6 +26,16 @@ public readonly record struct EventoDePartida
     /// <summary>Clube participante associado ao evento (autor ou clube da bola).</summary>
     public ClubeParticipanteId? ClubeId { get; }
 
+    /// <summary>
+    /// Identificador da partida à qual este evento pertence (derivado do
+    /// <c>MatchSeed</c> da partida — estável e independente da ordem de
+    /// execução, L2). Permite a assinantes de vida longa (Stats/Debug, que
+    /// acumulam eventos de múltiplas partidas ao longo de uma temporada)
+    /// agrupar corretamente os eventos por partida em vez de assumir
+    /// implicitamente "um único log = uma única partida".
+    /// </summary>
+    public ulong MatchId { get; }
+
     /// <summary>Posição X no campo (0-100) onde o evento ocorreu.</summary>
     public double PosX { get; }
 
@@ -50,6 +60,7 @@ public readonly record struct EventoDePartida
     /// <param name="posY">Posição Y no campo.</param>
     /// <param name="descricao">Descrição narrativa. Não pode ser nula ou vazia.</param>
     /// <param name="metadata">Metadados opcionais.</param>
+    /// <param name="matchId">Identificador da partida à qual o evento pertence.</param>
     public EventoDePartida(
         long timestampTick,
         TipoEvento tipo,
@@ -59,7 +70,8 @@ public readonly record struct EventoDePartida
         double posX,
         double posY,
         string descricao,
-        Dictionary<string, object>? metadata)
+        Dictionary<string, object>? metadata,
+        ulong matchId = 0)
     {
         if (string.IsNullOrWhiteSpace(descricao))
             throw new ArgumentException("Descricao não pode ser nula ou vazia.", nameof(descricao));
@@ -72,6 +84,7 @@ public readonly record struct EventoDePartida
         AutorId = autorId;
         AlvoId = alvoId;
         ClubeId = clubeId;
+        MatchId = matchId;
         PosX = posX;
         PosY = posY;
         Descricao = descricao;
