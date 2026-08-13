@@ -84,6 +84,20 @@ public sealed class SeasonCalendario
     /// </summary>
     public ClubeParticipanteId? CampeaoLibertadores { get; internal set; }
 
+    /// <summary>
+    /// Recordes de temporada (Tarefa 9.1 — <c>Stats.SeasonRecords</c>,
+    /// estrutura já existente e testada isoladamente desde a Sprint 6, Tarefa
+    /// 6.3), acumulados incrementalmente a cada partida encerrada de qualquer
+    /// um dos três torneios (Brasileirão, Copa do Brasil, Libertadores),
+    /// inclusive partidas de desempate de mata-mata. Mesmo padrão de
+    /// <see cref="CampeaoCopaDoBrasil"/>/<see cref="CampeaoLibertadores"/>:
+    /// propriedade somente-leitura para consumidores externos, mutável apenas
+    /// internamente por <c>SeasonLoopOrquestrador</c> conforme o loop avança.
+    /// Começa em <see cref="Stats.SeasonRecords.Inicial"/> (nenhuma partida
+    /// registrada ainda).
+    /// </summary>
+    public SeasonRecords Records { get; internal set; } = SeasonRecords.Inicial();
+
     private readonly Dictionary<FaseId, List<ConfrontoMataMata>> _confrontosMataMataCopaDoBrasil = new();
     private readonly Dictionary<FaseId, List<ConfrontoMataMata>> _confrontosMataMataLibertadores = new();
 
