@@ -1,8 +1,10 @@
+using System.Linq;
 using FutSimulator.CompetitionSystem;
 using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 
 namespace FutSimulator.App;
 
@@ -345,6 +347,7 @@ public sealed class SeasonLoopOrquestrador
     /// uma tentativa de save concorrente com o meio da execução da rodada.
     /// </summary>
     private IReadOnlyList<RodadaOrquestrador.ResultadoConfronto> ExecutarRodadaComGuardaDePodeSalvar(
+        SeasonCalendario calendario,
         Rodada rodada,
         ClassificacaoFase? classificacaoFase,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
@@ -356,13 +359,71 @@ public sealed class SeasonLoopOrquestrador
         _aoIniciarExecucaoDeRodada?.Invoke();
         try
         {
-            return _competitionOrquestrador.ExecutarRodadaEAtualizarClassificacao(
+            var resultados = _competitionOrquestrador.ExecutarRodadaEAtualizarClassificacao(
                 rodada, classificacaoFase, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+
+            RegistrarResultadosEmSeasonRecords(calendario, resultados);
+
+            return resultados;
         }
         finally
         {
             PodeSalvar = true;
         }
+    }
+
+    /// <summary>
+    /// Tarefa 9.1 — atualiza <see cref="SeasonCalendario.Records"/>
+    /// (<see cref="Stats.SeasonRecords"/>, Sprint 6) para cada partida
+    /// encerrada de <paramref name="resultados"/>, imediatamente após o
+    /// resultado ser conhecido, de qualquer um dos três torneios. Nenhuma
+    /// lógica de acumulação é reimplementada aqui — apenas compõe os
+    /// argumentos de <see cref="Stats.SeasonRecords.RegistrarPartida"/> a
+    /// partir do <see cref="MatchResult"/> já publicado por
+    /// <see cref="RodadaOrquestrador"/>.
+    /// </summary>
+    private static void RegistrarResultadosEmSeasonRecords(
+        SeasonCalendario calendario,
+        IReadOnlyList<RodadaOrquestrador.ResultadoConfronto> resultados)
+    {
+        foreach (var resultado in resultados)
+        {
+            calendario.Records = RegistrarPartidaEmSeasonRecords(
+                calendario.Records,
+                resultado.Confronto.MandanteId,
+                resultado.Confronto.VisitanteId,
+                resultado.Resultado.PlacarFinal.Mandante,
+                resultado.Resultado.PlacarFinal.Visitante,
+                resultado.Resultado.Eventos);
+        }
+    }
+
+    /// <summary>
+    /// Deriva os gols por jogador desta partida via
+    /// <see cref="EstatisticaAggregator.DerivarEstatisticasJogadores"/>,
+    /// filtrado pelo <see cref="EventoDePartida.MatchId"/> da própria partida
+    /// (reaproveita o padrão ADR-009/L15 — segmentação por <c>MatchId</c> —
+    /// mesmo quando o log já pertence a uma única partida, como defesa
+    /// consistente contra qualquer mistura futura de eventos de partidas
+    /// concorrentes), e aplica o resultado a <see cref="Stats.SeasonRecords.RegistrarPartida"/>.
+    /// </summary>
+    private static SeasonRecords RegistrarPartidaEmSeasonRecords(
+        SeasonRecords recordsAtuais,
+        ClubeParticipanteId mandanteId,
+        ClubeParticipanteId visitanteId,
+        int golsMandante,
+        int golsVisitante,
+        IReadOnlyList<EventoDePartida> eventosDaPartida)
+    {
+        var matchId = eventosDaPartida.Count > 0 ? eventosDaPartida[0].MatchId : 0UL;
+        var eventosSegmentadosPorMatchId = eventosDaPartida.Where(e => e.MatchId == matchId).ToList();
+
+        var estatisticasJogadores = EstatisticaAggregator.DerivarEstatisticasJogadores(eventosSegmentadosPorMatchId);
+        var golsPorJogador = estatisticasJogadores
+            .Where(kv => kv.Value.Gols > 0)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.Gols);
+
+        return recordsAtuais.RegistrarPartida(mandanteId, visitanteId, golsMandante, golsVisitante, golsPorJogador);
     }
 
     private bool ExecutarProximaRodadaBrasileirao(
@@ -378,7 +439,7 @@ public sealed class SeasonLoopOrquestrador
 
         var rodada = calendario.Brasileirao.Rodadas[calendario.BrasileiraoCursor];
         ExecutarRodadaComGuardaDePodeSalvar(
-            rodada, calendario.ClassificacaoBrasileirao, clubesParticipantes, seasonEngine, eventBus,
+            calendario, rodada, calendario.ClassificacaoBrasileirao, clubesParticipantes, seasonEngine, eventBus,
             contextoId: "Brasileirao");
 
         calendario.BrasileiraoCursor++;
@@ -405,7 +466,7 @@ public sealed class SeasonLoopOrquestrador
             var contextoId = $"CopaDoBrasil_fase{calendario.FaseCopaDoBrasilAtualIndice}";
 
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
-                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+                calendario, rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataCopaDoBrasil(faseAtual.Id);
 
@@ -414,7 +475,7 @@ public sealed class SeasonLoopOrquestrador
                 lista.Add(new ConfrontoMataMata(faseAtual.Id, resultado.Confronto, jogoUnico: true));
             }
 
-            ResolverEmpatesDaFase(lista, torneios.ConfigCopaDoBrasil, clubesParticipantes, seasonEngine, eventBus, contextoId);
+            ResolverEmpatesDaFase(calendario, lista, torneios.ConfigCopaDoBrasil, clubesParticipantes, seasonEngine, eventBus, contextoId);
 
             calendario.CopaDoBrasilCursor++;
             return true;
@@ -448,7 +509,7 @@ public sealed class SeasonLoopOrquestrador
             {
                 var rodada = calendario.LibertadoresGrupos.Rodadas[calendario.LibertadoresGruposCursor];
                 ExecutarRodadaComGuardaDePodeSalvar(
-                    rodada, calendario.ClassificacaoLibertadoresGrupos, clubesParticipantes, seasonEngine, eventBus,
+                    calendario, rodada, calendario.ClassificacaoLibertadoresGrupos, clubesParticipantes, seasonEngine, eventBus,
                     contextoId: "Libertadores_grupos");
 
                 calendario.LibertadoresGruposCursor++;
@@ -484,7 +545,7 @@ public sealed class SeasonLoopOrquestrador
             var contextoId = $"Libertadores_mataMata_fase{calendario.FaseMataMataLibertadoresAtualIndice}";
 
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
-                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+                calendario, rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataLibertadores(faseAtual.Id);
 
@@ -493,7 +554,7 @@ public sealed class SeasonLoopOrquestrador
                 lista.Add(new ConfrontoMataMata(faseAtual.Id, resultado.Confronto, jogoUnico: true));
             }
 
-            ResolverEmpatesDaFase(lista, torneios.ConfigLibertadores, clubesParticipantes, seasonEngine, eventBus, contextoId);
+            ResolverEmpatesDaFase(calendario, lista, torneios.ConfigLibertadores, clubesParticipantes, seasonEngine, eventBus, contextoId);
 
             calendario.LibertadoresMataMataCursor++;
             return true;
@@ -599,6 +660,7 @@ public sealed class SeasonLoopOrquestrador
     /// disparo da Match Engine já existente).
     /// </summary>
     private void ResolverEmpatesDaFase(
+        SeasonCalendario calendario,
         IReadOnlyList<ConfrontoMataMata> confrontosFase,
         World.CompetitionConfig config,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
@@ -629,8 +691,20 @@ public sealed class SeasonLoopOrquestrador
             var request = setupResult.Value;
             var matchRandomEngine = seasonEngine.Derive(chaveDesempate);
 
-            _mataMataOrquestrador.ResolverEmpateAgregado(
+            var resultado = _mataMataOrquestrador.ResolverEmpateAgregado(
                 confronto, config.KnockoutRules, request, clubeA.Formacao, clubeB.Formacao, matchRandomEngine, eventBus);
+
+            // Tarefa 9.1 — a partida de desempate também é uma partida
+            // encerrada de mata-mata (Copa do Brasil/Libertadores) e deve
+            // atualizar SeasonRecords, mesmo padrão das partidas "normais"
+            // de RodadaOrquestrador.
+            calendario.Records = RegistrarPartidaEmSeasonRecords(
+                calendario.Records,
+                request.MandanteId,
+                request.VisitanteId,
+                resultado.PlacarFinal.Mandante,
+                resultado.PlacarFinal.Visitante,
+                resultado.Eventos);
         }
     }
 
