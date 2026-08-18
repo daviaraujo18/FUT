@@ -4,6 +4,7 @@ using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 using FutSimulator.World;
 using Xunit;
 
@@ -176,7 +177,14 @@ public class SeasonLoopHeadlessCompletoTests
         var clubesParticipantes = clubesComElenco.ToDictionary(c => c.Id, c => c);
 
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         // 4) Encerramento com resultado definido nos três torneios (RF-01, RF-07, RF-21, RF-22).
         Assert.Equal(SeasonState.Encerrada, temporada.Estado);

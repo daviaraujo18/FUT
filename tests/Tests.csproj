@@ -25,5 +25,6 @@
     <ProjectReference Include="..\src\CompetitionSystem\CompetitionSystem.csproj" />
     <ProjectReference Include="..\src\Persistence\Persistence.csproj" />
     <ProjectReference Include="..\src\App\App.csproj" />
+    <ProjectReference Include="..\src\Presentation.Text\Presentation.Text.csproj" />
   </ItemGroup>
 </Project>

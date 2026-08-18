@@ -249,7 +249,9 @@ public class PersistenceEncapsulamentoTests
                 new List<ClassificacaoFase> { classificacaoFase },
                 new Dictionary<JogadorId, EstatisticaJogador>(),
                 new Dictionary<ClubeParticipanteId, EstatisticaClube>(),
-                caminho);
+                caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(),
+                records: null);
 
             var json = File.ReadAllText(caminho);
 

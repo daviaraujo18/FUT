@@ -137,7 +137,8 @@ public class SeasonLoadServiceTests
         var caminho = Path.Combine(Path.GetTempPath(), $"fut_load_{Guid.NewGuid():N}.json");
         SeasonSaveService.Salvar(
             temporada, clubes, fases, classificacoes,
-            CriarEstatisticasJogadores(clubes[0]), CriarEstatisticasClubes(clubes[0]), caminho);
+            CriarEstatisticasJogadores(clubes[0]), CriarEstatisticasClubes(clubes[0]), caminho,
+            eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null);
         return caminho;
     }
 

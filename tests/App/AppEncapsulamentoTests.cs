@@ -7,9 +7,10 @@ using Xunit;
 namespace FutSimulator.Tests.App;
 
 /// <summary>
-/// Testes da Tarefa 8.14 (Sprint 8): confirmam que <c>App</c> respeita as
-/// fronteiras arquiteturais já estabelecidas (RN-06, RN-07/08, NFR-06/07) —
-/// mesmo padrão de reflexão já usado em <c>EncapsulamentoTests</c> (Sprint 6),
+/// Testes da Tarefa 8.14 (Sprint 8), estendidos na Tarefa 9.8: confirmam que
+/// <c>App</c> respeita as fronteiras arquiteturais já estabelecidas (RN-06,
+/// RN-07/08, NFR-06/07) — mesmo padrão de reflexão já usado em
+/// <c>EncapsulamentoTests</c> (Sprint 6),
 /// <c>StatsEncapsulamentoTests</c>/<c>CompetitionSystemEncapsulamentoTests</c>
 /// (Sprint 7) e <c>PersistenceEncapsulamentoTests</c> (Tarefa 8.10).
 /// </summary>
@@ -224,5 +225,40 @@ public class AppEncapsulamentoTests
         var excecao = Assert.Throws<Xunit.Sdk.DoesNotContainException>(() =>
             AssertTipoPublicoNaoExpoeTiposProibidos(tipoFixtureComVazamento, proibido));
         Assert.IsAssignableFrom<Xunit.Sdk.XunitException>(excecao);
+    }
+
+    /// <summary>
+    /// Tarefa 9.8 (RN-06/RN-09, ADR-009): confirma explicitamente, tipo a
+    /// tipo, que os tipos novos de consumidor de <c>Debug</c> desta sprint em
+    /// <c>App</c> — <c>RelatorioDebugTemporada</c> e sua entrada
+    /// <c>RelatorioPartidaDebug</c> (Tarefa 9.7) — não alcançam nenhum tipo
+    /// <c>internal</c> do assembly <c>MatchEngine</c> (RN-06), reaproveitando
+    /// o mesmo detector de reflexão consolidado desde a Sprint 6. Complementa
+    /// (não duplica) a varredura do assembly inteiro feita por
+    /// <c>App_NenhumTipoPublicoReferenciaTipoInternalDoMatchEngine</c>: a
+    /// varredura ampla é o invariante do módulo; este teste é a garantia
+    /// escopada por tipo, no mesmo padrão de
+    /// <c>Stats_TiposNovosDaSprint9_NaoReferenciamTipoInternalDoMatchEngine</c>
+    /// (Tarefa 9.6).
+    /// </summary>
+    [Fact]
+    public void App_TiposNovosDeDebugDaSprint9_NaoReferenciamTipoInternalDoMatchEngine()
+    {
+        var tiposInternos = TiposInternalDoMatchEngine().ToHashSet();
+        Assert.NotEmpty(tiposInternos); // Controle negativo: confirma que o MatchEngine de fato tem tipos internal.
+
+        // Únicos tipos novos de Debug em App na Sprint 9 (Tarefa 9.7,
+        // confirmado por git): RelatorioDebugTemporada e RelatorioPartidaDebug.
+        // Qualquer tipo novo futuro deve ser adicionado aqui.
+        var tiposNovosDaSprint9 = new[]
+        {
+            typeof(RelatorioDebugTemporada),
+            typeof(RelatorioPartidaDebug),
+        };
+
+        foreach (var tipoNovo in tiposNovosDaSprint9)
+        {
+            AssertTipoPublicoNaoExpoeTiposProibidos(tipoNovo, tiposInternos);
+        }
     }
 }

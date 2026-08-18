@@ -22,7 +22,9 @@ public sealed record SeasonLoadResult(
     IReadOnlyDictionary<JogadorId, EstatisticaJogador> EstatisticasJogadores,
     IReadOnlyDictionary<ClubeParticipanteId, EstatisticaClube> EstatisticasClubes,
     IReadOnlyList<ConfrontoMataMata> ConfrontosMataMata,
-    CalendarioOrquestracaoSnapshot? Orquestracao);
+    CalendarioOrquestracaoSnapshot? Orquestracao,
+    IReadOnlyList<EventoDePartidaSnapshot> EventosAcumulados,
+    SeasonRecordsSnapshot? Records);
 
 /// <summary>
 /// Carrega um arquivo de save JSON (<see cref="SeasonSnapshot"/>) e reconstrói
@@ -133,7 +135,7 @@ public static class SeasonLoadService
 
         return new SeasonLoadResult(
             temporada, clubes, fases, classificacoes, estatisticasJogadores, estatisticasClubes,
-            confrontosMataMata, snapshot.Orquestracao);
+            confrontosMataMata, snapshot.Orquestracao, snapshot.EventosAcumulados, snapshot.Records);
     }
 
     // ──────────────────────────────
@@ -430,6 +432,39 @@ public static class SeasonLoadService
             snapshot.Faltas,
             snapshot.PosseTicksAcumulados,
             snapshot.PosseAproximadaPercentual);
+
+    /// <summary>
+    /// Tarefa 10.2 — contraparte de <see cref="SeasonSaveService.ParaSnapshotDeRecords"/>:
+    /// reconstrói o estado incremental de <see cref="Stats.SeasonRecords"/> a
+    /// partir de um <see cref="SeasonRecordsSnapshot"/>, via
+    /// <see cref="Stats.SeasonRecords.Restaurar"/> (API pública — nenhuma
+    /// reflexão necessária neste sentido, diferente do sentido save).
+    /// <paramref name="snapshot"/> <c>null</c> (save sem recordes ainda, ex.:
+    /// logo após o Draft) devolve <see cref="Stats.SeasonRecords.Inicial"/>.
+    /// </summary>
+    public static SeasonRecords ReconstruirRecords(SeasonRecordsSnapshot? snapshot)
+    {
+        if (snapshot is null)
+        {
+            return SeasonRecords.Inicial();
+        }
+
+        return SeasonRecords.Restaurar(
+            snapshot.MaiorGoleadaDiferenca,
+            snapshot.MaiorGoleadaVencedorId,
+            snapshot.MaiorGoleadaPerdedorId,
+            snapshot.MaiorGoleadaGolsVencedor,
+            snapshot.MaiorGoleadaGolsPerdedor,
+            snapshot.MaiorSequenciaVitoriasClubeId,
+            snapshot.MaiorSequenciaVitorias,
+            snapshot.MaiorSequenciaInvencibilidadeClubeId,
+            snapshot.MaiorSequenciaInvencibilidade,
+            snapshot.ArtilheiroParcialId,
+            snapshot.ArtilheiroParcialGols,
+            snapshot.SequenciasVitoriasEmAndamento.ToDictionary(s => s.ClubeId, s => s.Valor),
+            snapshot.SequenciasInvencibilidadeEmAndamento.ToDictionary(s => s.ClubeId, s => s.Valor),
+            snapshot.GolsPorJogador.ToDictionary(g => g.JogadorId, g => g.Gols));
+    }
 
     /// <summary>
     /// Define o valor do campo de apoio (<c>backing field</c>) de uma

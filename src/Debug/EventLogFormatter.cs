@@ -1,4 +1,5 @@
 using FutSimulator.MatchEngine;
+using FutSimulator.Stats;
 
 namespace FutSimulator.Debug;
 
@@ -55,13 +56,23 @@ public static class EventLogFormatter
     /// jogo (<see cref="EventoDePartida.TimestampTick"/>), uma linha por
     /// evento.
     /// </summary>
+    /// <remarks>
+    /// <b>Desempate canônico (BF9-2, Tarefa 10.5):</b> eventos com o mesmo
+    /// <see cref="EventoDePartida.TimestampTick"/> são desempatados pelo
+    /// MESMO critério canônico completo já usado por
+    /// <see cref="EstatisticaAggregator.EmOrdemCanonica"/> (reaproveitado
+    /// diretamente, nunca duplicado por cópia-e-cola) — garante que a
+    /// narrativa textual exibida ao usuário nunca varie entre duas
+    /// formatações do mesmo multiconjunto de eventos, independente da ordem
+    /// de chegada (RN-09, RN-30, NFR-05).
+    /// </remarks>
     /// <param name="eventos">Eventos da partida (ordem de entrada irrelevante).</param>
     /// <returns>Texto com uma linha por evento, separadas por quebra de linha.</returns>
     public static string Formatar(IEnumerable<EventoDePartida> eventos)
     {
         ArgumentNullException.ThrowIfNull(eventos);
 
-        var ordenados = eventos.OrderBy(e => e.TimestampTick).ToList();
+        var ordenados = EstatisticaAggregator.EmOrdemCanonica(eventos).ToList();
         var linhas = new List<string>(ordenados.Count);
 
         int placarMandante = 0;

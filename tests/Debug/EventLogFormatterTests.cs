@@ -1,6 +1,8 @@
 using FutSimulator.Core;
 using FutSimulator.Debug;
 using FutSimulator.MatchEngine;
+using FutSimulator.Season;
+using FutSimulator.Stats;
 using Xunit;
 
 namespace FutSimulator.Tests.Debug;
@@ -182,5 +184,89 @@ public class EventLogFormatterTests
     public void Formatar_EventosNulos_LancaArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() => EventLogFormatter.Formatar(null!));
+    }
+
+    // -----------------------------------------------------------------
+    // Tarefa 10.5 (BF9-2) — desempate canônico alinhado a
+    // EstatisticaAggregator.EmOrdemCanonica
+    // -----------------------------------------------------------------
+
+    [Fact]
+    public void Formatar_EventosComTimestampEmpatado_UsaOMesmoDesempateCanonicoDoEstatisticaAggregator()
+    {
+        // Mesmo estilo de fixture de EstatisticaAggregatorTests (família
+        // BF9-2): três eventos no MESMO TimestampTick, cujo desempate só é
+        // resolvido pela chave canônica completa (MatchId -> Tipo -> ClubeId
+        // -> AutorId -> AlvoId -> PosX -> PosY -> Descricao -> metadata).
+        var clubeA = ClubeParticipanteId.New();
+        var clubeB = ClubeParticipanteId.New();
+        var clubeC = ClubeParticipanteId.New();
+
+        var eventoA = new EventoDePartida(
+            timestampTick: 10_000, tipo: TipoEvento.Posse, autorId: null, alvoId: null,
+            clubeId: clubeA, posX: 50, posY: 34, descricao: "Posse: A.", metadata: null, matchId: 1);
+        var eventoB = new EventoDePartida(
+            timestampTick: 10_000, tipo: TipoEvento.Posse, autorId: null, alvoId: null,
+            clubeId: clubeB, posX: 50, posY: 34, descricao: "Posse: B.", metadata: null, matchId: 1);
+        var eventoC = new EventoDePartida(
+            timestampTick: 10_000, tipo: TipoEvento.Posse, autorId: null, alvoId: null,
+            clubeId: clubeC, posX: 50, posY: 34, descricao: "Posse: C.", metadata: null, matchId: 1);
+
+        var log = new List<EventoDePartida> { eventoA, eventoB, eventoC };
+
+        // Ordem canônica esperada, calculada pelo MESMO método que
+        // EstatisticaAggregator usa para agregação — prova direta de que
+        // EventLogFormatter reaproveita o critério, não duplica.
+        var esperadoNaOrdemCanonica = EstatisticaAggregator.EmOrdemCanonica(log).ToList();
+        string resultadoEsperado = EventLogFormatter.Formatar(esperadoNaOrdemCanonica);
+
+        // Todas as permutações de entrada devem produzir a MESMA string.
+        var permutacoes = new List<List<EventoDePartida>>
+        {
+            new() { eventoA, eventoB, eventoC },
+            new() { eventoC, eventoB, eventoA },
+            new() { eventoB, eventoA, eventoC },
+            new() { eventoC, eventoA, eventoB },
+        };
+
+        foreach (var permutacao in permutacoes)
+        {
+            string resultado = EventLogFormatter.Formatar(permutacao);
+            Assert.Equal(resultadoEsperado, resultado);
+        }
+    }
+
+    [Fact]
+    public void Formatar_EventosComTimestampEmpatado_OrdemDasLinhasSegueEmOrdemCanonicaDoEstatisticaAggregator()
+    {
+        // Confirma explicitamente que a SEQUÊNCIA de linhas produzida por
+        // Formatar corresponde, evento a evento, à ordem produzida por
+        // EstatisticaAggregator.EmOrdemCanonica para o MESMO conjunto — não
+        // apenas que o resultado é estável entre permutações.
+        var clubeA = ClubeParticipanteId.New();
+        var clubeB = ClubeParticipanteId.New();
+
+        var eventoBaixo = new EventoDePartida(
+            timestampTick: 5_000, tipo: TipoEvento.Falta, autorId: null, alvoId: null,
+            clubeId: clubeA, posX: 10, posY: 10, descricao: "Falta A.", metadata: null, matchId: 7);
+        var eventoAlto = new EventoDePartida(
+            timestampTick: 5_000, tipo: TipoEvento.Falta, autorId: null, alvoId: null,
+            clubeId: clubeB, posX: 10, posY: 10, descricao: "Falta B.", metadata: null, matchId: 7);
+
+        // Entrada deliberadamente na ordem "errada" (clubeId maior primeiro,
+        // se for o caso) para expor qualquer regressão para OrderBy simples.
+        var log = new List<EventoDePartida> { eventoAlto, eventoBaixo };
+
+        var esperado = EstatisticaAggregator.EmOrdemCanonica(log).ToList();
+        var linhasEsperadas = esperado.Select(e => e.Descricao).ToList();
+
+        string resultado = EventLogFormatter.Formatar(log);
+        var linhas = resultado.Split(Environment.NewLine);
+
+        Assert.Equal(linhasEsperadas.Count, linhas.Length);
+        for (int i = 0; i < linhasEsperadas.Count; i++)
+        {
+            Assert.Contains(linhasEsperadas[i], linhas[i]);
+        }
     }
 }

@@ -1,4 +1,5 @@
 using FutSimulator.Core;
+using FutSimulator.Season;
 
 namespace FutSimulator.MatchEngine;
 
@@ -37,7 +38,26 @@ internal sealed class SetPieceResolver
         Clock relogio,
         long timestamp)
     {
-        return Resolver(jogadores, bola, relogio, timestamp, modoDebug: false);
+        return Resolver(jogadores, bola, relogio, timestamp, modoDebug: false, matchId: 0);
+    }
+
+    /// <summary>
+    /// Sobrecarga com debug e <c>matchId</c> (contrato original T5.12/Bug Fixes
+    /// Round 2) — sem identificação de clube nos eventos (BF9-5 é aplicado
+    /// apenas quando <paramref name="mandanteId"/>/<paramref name="visitanteId"/>
+    /// são informados). Mantida para compatibilidade de assinatura (testes de
+    /// reflexão refletem exatamente estes 6 parâmetros).
+    /// </summary>
+    public (SetPieceTipo Tipo, BallState NovaBola, Possession NovaPosse,
+            List<EventoDePartida> Eventos) Resolver(
+        PlayerState[] jogadores,
+        BallState bola,
+        Clock relogio,
+        long timestamp,
+        bool modoDebug,
+        ulong matchId)
+    {
+        return Resolver(jogadores, bola, relogio, timestamp, modoDebug, matchId, mandanteId: null, visitanteId: null);
     }
 
     public (SetPieceTipo Tipo, BallState NovaBola, Possession NovaPosse,
@@ -47,7 +67,9 @@ internal sealed class SetPieceResolver
         Clock relogio,
         long timestamp,
         bool modoDebug,
-        ulong matchId = 0)
+        ulong matchId,
+        ClubeParticipanteId? mandanteId,
+        ClubeParticipanteId? visitanteId)
     {
         var eventos = new List<EventoDePartida>();
 
@@ -60,9 +82,9 @@ internal sealed class SetPieceResolver
         bool mandanteAtacaDireita = primeiroTempo;
 
         if (bola.Y <= CampoYMin || bola.Y >= CampoYMax)
-            return ResolverLateral(jogadores, bola, timestamp, eventos, modoDebug, matchId);
+            return ResolverLateral(jogadores, bola, timestamp, eventos, modoDebug, matchId, mandanteId, visitanteId);
 
-        return ResolverFundo(jogadores, bola, mandanteAtacaDireita, timestamp, eventos, modoDebug, matchId);
+        return ResolverFundo(jogadores, bola, mandanteAtacaDireita, timestamp, eventos, modoDebug, matchId, mandanteId, visitanteId);
     }
 
     private (SetPieceTipo Tipo, BallState NovaBola, Possession NovaPosse,
@@ -72,7 +94,9 @@ internal sealed class SetPieceResolver
         long timestamp,
         List<EventoDePartida> eventos,
         bool modoDebug,
-        ulong matchId)
+        ulong matchId,
+        ClubeParticipanteId? mandanteId,
+        ClubeParticipanteId? visitanteId)
     {
         double posY = bola.Y <= CampoYMin ? CampoYMin : CampoYMax;
         double posX = Math.Clamp(bola.X, CampoXMin, CampoXMax);
@@ -92,7 +116,7 @@ internal sealed class SetPieceResolver
             TipoEvento.Lateral,
             autorId: null,
             alvoId: null,
-            clubeId: null,
+            clubeId: novaPosse == Possession.Mandante ? mandanteId : visitanteId,
             posX: posX,
             posY: posY,
             descricao: $"Lateral para o {(novaPosse == Possession.Mandante ? "mandante" : "visitante")}.",
@@ -116,7 +140,9 @@ internal sealed class SetPieceResolver
         long timestamp,
         List<EventoDePartida> eventos,
         bool modoDebug,
-        ulong matchId)
+        ulong matchId,
+        ClubeParticipanteId? mandanteId,
+        ClubeParticipanteId? visitanteId)
     {
         int? indiceUltimoToque = EncontrarIndice(bola.UltimoToque, jogadores);
 
@@ -135,13 +161,13 @@ internal sealed class SetPieceResolver
         {
             // IFAB Leis 16/17: último toque do ATACANTE na linha de fundo do ataque
             // → TIRO DE META cobrado pelo defensor da linha.
-            return ResolverTiroDeMeta(bolaNoLadoDireito, defensorMandante, timestamp, eventos, modoDebug, matchId);
+            return ResolverTiroDeMeta(bolaNoLadoDireito, defensorMandante, timestamp, eventos, modoDebug, matchId, mandanteId, visitanteId);
         }
         else
         {
             // Último toque do DEFENSOR → ESCANTEIO para o time atacante da linha.
             return ResolverEscanteio(bola, !defensorMandante, mandanteAtacaDireita,
-                timestamp, eventos, modoDebug, matchId);
+                timestamp, eventos, modoDebug, matchId, mandanteId, visitanteId);
         }
     }
 
@@ -153,7 +179,9 @@ internal sealed class SetPieceResolver
         long timestamp,
         List<EventoDePartida> eventos,
         bool modoDebug,
-        ulong matchId)
+        ulong matchId,
+        ClubeParticipanteId? mandanteId,
+        ClubeParticipanteId? visitanteId)
     {
         // Escanteio é do time ATACANTE da linha de fundo onde a bola saiu (IFAB Lei 17),
         // no canto do lado que esse time ataca, no quadrante de onde a bola saiu.
@@ -169,7 +197,7 @@ internal sealed class SetPieceResolver
             TipoEvento.Escanteio,
             autorId: null,
             alvoId: null,
-            clubeId: null,
+            clubeId: novaPosse == Possession.Mandante ? mandanteId : visitanteId,
             posX: posX,
             posY: posY,
             descricao: $"Escanteio para o {(novaPosse == Possession.Mandante ? "mandante" : "visitante")}.",
@@ -192,7 +220,9 @@ internal sealed class SetPieceResolver
         long timestamp,
         List<EventoDePartida> eventos,
         bool modoDebug,
-        ulong matchId)
+        ulong matchId,
+        ClubeParticipanteId? mandanteId,
+        ClubeParticipanteId? visitanteId)
     {
         // O defensor cobra da própria linha de fundo (a linha onde a bola saiu).
         double posX = bolaNoLadoDireito ? 95.0 : 5.0;
@@ -206,7 +236,7 @@ internal sealed class SetPieceResolver
             TipoEvento.TiroDeMeta,
             autorId: null,
             alvoId: null,
-            clubeId: null,
+            clubeId: novaPosse == Possession.Mandante ? mandanteId : visitanteId,
             posX: posX,
             posY: posY,
             descricao: $"Tiro de meta para o {(novaPosse == Possession.Mandante ? "mandante" : "visitante")}.",

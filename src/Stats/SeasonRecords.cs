@@ -115,6 +115,65 @@ public readonly record struct SeasonRecords
         golsPorJogador: ImmutableDictionary<JogadorId, int>.Empty);
 
     /// <summary>
+    /// Reconstrói um estado completo de <see cref="SeasonRecords"/> a partir de
+    /// valores planos (correção pós-Sprint 9, BF9-12): devolve exatamente o
+    /// estado incremental que seria produzido pelas <c>RegistrarPartida</c>
+    /// aplicadas até o save — recordes derivados (goleada, sequências, artilharia
+    /// parcial) e dicionários internos de acumulação (<c>SequenciasVitoriasEmAndamento</c>,
+    /// <c>SequenciasInvencibilidadeEmAndamento</c>, <c>GolsPorJogador</c>).
+    /// É a contraparte de <see cref="Inicial"/> para o load de save (RF-25):
+    /// o <c>SeasonLoopOrquestrador</c>/consumidores continuam aplicando
+    /// <see cref="RegistrarPartida"/> sobre o estado restaurado, sem reprocessar
+    /// nenhuma partida anterior (RN-09). Dicionários nulos/vazios equivalem ao
+    /// estado inicial (nenhuma partida registrada até o momento).
+    /// </summary>
+    public static SeasonRecords Restaurar(
+        int maiorGoleadaDiferenca,
+        ClubeParticipanteId? maiorGoleadaVencedorId,
+        ClubeParticipanteId? maiorGoleadaPerdedorId,
+        int maiorGoleadaGolsVencedor,
+        int maiorGoleadaGolsPerdedor,
+        ClubeParticipanteId? maiorSequenciaVitoriasClubeId,
+        int maiorSequenciaVitorias,
+        ClubeParticipanteId? maiorSequenciaInvencibilidadeClubeId,
+        int maiorSequenciaInvencibilidade,
+        JogadorId? artilheiroParcialId,
+        int artilheiroParcialGols,
+        IReadOnlyDictionary<ClubeParticipanteId, int>? sequenciasVitoriasEmAndamento = null,
+        IReadOnlyDictionary<ClubeParticipanteId, int>? sequenciasInvencibilidadeEmAndamento = null,
+        IReadOnlyDictionary<JogadorId, int>? golsPorJogador = null)
+    {
+        if (maiorGoleadaDiferenca < 0)
+            throw new ArgumentOutOfRangeException(nameof(maiorGoleadaDiferenca), "MaiorGoleadaDiferenca não pode ser negativo.");
+        if (maiorGoleadaGolsVencedor < 0)
+            throw new ArgumentOutOfRangeException(nameof(maiorGoleadaGolsVencedor), "MaiorGoleadaGolsVencedor não pode ser negativo.");
+        if (maiorGoleadaGolsPerdedor < 0)
+            throw new ArgumentOutOfRangeException(nameof(maiorGoleadaGolsPerdedor), "MaiorGoleadaGolsPerdedor não pode ser negativo.");
+        if (maiorSequenciaVitorias < 0)
+            throw new ArgumentOutOfRangeException(nameof(maiorSequenciaVitorias), "MaiorSequenciaVitorias não pode ser negativo.");
+        if (maiorSequenciaInvencibilidade < 0)
+            throw new ArgumentOutOfRangeException(nameof(maiorSequenciaInvencibilidade), "MaiorSequenciaInvencibilidade não pode ser negativo.");
+        if (artilheiroParcialGols < 0)
+            throw new ArgumentOutOfRangeException(nameof(artilheiroParcialGols), "ArtilheiroParcialGols não pode ser negativo.");
+
+        return new SeasonRecords(
+            maiorGoleadaDiferenca,
+            maiorGoleadaVencedorId,
+            maiorGoleadaPerdedorId,
+            maiorGoleadaGolsVencedor,
+            maiorGoleadaGolsPerdedor,
+            maiorSequenciaVitoriasClubeId,
+            maiorSequenciaVitorias,
+            maiorSequenciaInvencibilidadeClubeId,
+            maiorSequenciaInvencibilidade,
+            artilheiroParcialId,
+            artilheiroParcialGols,
+            sequenciasVitoriasEmAndamento?.ToImmutableDictionary() ?? ImmutableDictionary<ClubeParticipanteId, int>.Empty,
+            sequenciasInvencibilidadeEmAndamento?.ToImmutableDictionary() ?? ImmutableDictionary<ClubeParticipanteId, int>.Empty,
+            golsPorJogador?.ToImmutableDictionary() ?? ImmutableDictionary<JogadorId, int>.Empty);
+    }
+
+    /// <summary>
     /// Aplica o resultado de mais uma partida encerrada aos recordes acumulados,
     /// retornando uma nova instância. Não reprocessa nenhuma partida anterior —
     /// apenas combina o resultado desta partida com o estado já acumulado.

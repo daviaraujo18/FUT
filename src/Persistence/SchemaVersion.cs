@@ -22,8 +22,20 @@ namespace FutSimulator.Persistence;
 /// fail-fast já estabelecido por <see cref="SeasonLoadService"/>), sem
 /// nenhuma migração automática — aceitável apenas nesta fase pré-lançamento.
 /// </remarks>
+/// <remarks>
+/// <b>Versão 3 (correção pós-Sprint 9, Bug Finder BF9-12):</b>
+/// <see cref="SeasonSnapshot"/> ganhou os campos <c>EventosAcumulados</c>
+/// (log completo de <c>EventoDePartida</c> até o save, em snapshots com tipo
+/// primitivo — nunca referenciando a Match Engine, RN-06/ADR-003) e
+/// <c>Records</c> (<see cref="SeasonRecords"/> persistido como valores
+/// planos). Antes desta versão, salvar/recarregar perdia o log acumulado
+/// (rankings/estatísticas derivadas) e os recordes de temporada em andamento
+/// — o load recomeçava estatísticas/recordes do zero. Incompatível com saves
+/// da versão 2 pelo mesmo fail-fast de <see cref="SeasonLoadService"/> (sem
+/// migração — pré-lançamento).
+/// </remarks>
 public static class SchemaVersion
 {
     /// <summary>Versão atual do schema de <see cref="SeasonSnapshot"/>.</summary>
-    public const int Atual = 2;
+    public const int Atual = 3;
 }

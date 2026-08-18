@@ -4,6 +4,7 @@ using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 using FutSimulator.World;
 using Xunit;
 
@@ -25,6 +26,15 @@ namespace FutSimulator.Tests.App;
 /// número total de eventos publicados no <see cref="IEventBus"/> agrupados
 /// por <c>MatchId</c> (L15/ADR-009) — nunca comparação byte-a-byte do log
 /// bruto de eventos, dado o volume de uma temporada inteira.
+///
+/// Tarefa 9.5 estende esta suíte (mesmo arquivo) para validar o determinismo
+/// das estatísticas de temporada completa (RN-30, RN-09): ranking de
+/// artilharia (<see cref="SeasonRankingJogadores"/>), <see cref="SeasonRecords"/>
+/// (goleada/sequências/artilheiro — via <see cref="SeasonCalendario.Records"/>,
+/// Tarefa 9.1) e estatísticas coletivas por clube
+/// (<see cref="EstatisticaClubeTemporada"/>) — comparadas estruturalmente
+/// entre duas execuções do mesmo seed mestre, com controle negativo de seeds
+/// diferentes (mesma fixture reduzida e mesmo padrão da Tarefa 8.6).
 /// </summary>
 public class SeasonLoopDeterminismoTests
 {
@@ -180,7 +190,13 @@ public class SeasonLoopDeterminismoTests
             eventosPorMatchId[evento.MatchId] = eventosPorMatchId.GetValueOrDefault(evento.MatchId) + 1;
         });
 
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus);
+        // Tarefa 9.4: agregador da temporada assinado ao MESMO bus desde
+        // antes do início do loop (CA1) — o loop reaproveita a acumulação
+        // existente (sem duplicar assinatura/acumulação).
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         var brasileirao = calendario.ClassificacaoBrasileirao.Classificacoes.ToDictionary(
             kv => kv.Key,
@@ -325,5 +341,152 @@ public class SeasonLoopDeterminismoTests
                 r.CampeaoLibertadores != resultados[0].CampeaoLibertadores);
 
         Assert.True(algumCampeaoDiferente);
+    }
+
+    // ──────────────────────────────
+    // Tarefa 9.5 — determinismo das estatísticas de temporada: ranking de
+    // artilharia, SeasonRecords (goleada/sequências/artilheiro) e
+    // estatísticas coletivas por clube são idênticos entre duas execuções da
+    // mesma temporada dado o mesmo seed mestre (RN-30, RN-09), com controle
+    // negativo de seeds diferentes. Mesma fixture reduzida e mesmo padrão da
+    // Tarefa 8.6 (L14: clubes criados uma única vez e reutilizados entre
+    // execuções — nunca regerados a cada chamada).
+    // ──────────────────────────────
+
+    /// <summary>
+    /// Projeção do estado público e semântico de <see cref="SeasonRecords"/>
+    /// para comparação estrutural — mesmo padrão de
+    /// <c>SeasonRecordsIntegracaoTests</c> (Tarefa 9.1). Não se compara
+    /// <see cref="SeasonRecords"/> diretamente: por ser um <c>record struct</c>
+    /// com dicionários privados (<c>ImmutableDictionary</c>), a igualdade
+    /// gerada compara esses dicionários por referência (L9).
+    /// </summary>
+    private static (
+        int MaiorGoleadaDiferenca,
+        ClubeParticipanteId? MaiorGoleadaVencedorId,
+        ClubeParticipanteId? MaiorGoleadaPerdedorId,
+        int MaiorGoleadaGolsVencedor,
+        int MaiorGoleadaGolsPerdedor,
+        ClubeParticipanteId? MaiorSequenciaVitoriasClubeId,
+        int MaiorSequenciaVitorias,
+        ClubeParticipanteId? MaiorSequenciaInvencibilidadeClubeId,
+        int MaiorSequenciaInvencibilidade,
+        JogadorId? ArtilheiroParcialId,
+        int ArtilheiroParcialGols) ProjetarRecords(SeasonRecords records) => (
+            records.MaiorGoleadaDiferenca,
+            records.MaiorGoleadaVencedorId,
+            records.MaiorGoleadaPerdedorId,
+            records.MaiorGoleadaGolsVencedor,
+            records.MaiorGoleadaGolsPerdedor,
+            records.MaiorSequenciaVitoriasClubeId,
+            records.MaiorSequenciaVitorias,
+            records.MaiorSequenciaInvencibilidadeClubeId,
+            records.MaiorSequenciaInvencibilidade,
+            records.ArtilheiroParcialId,
+            records.ArtilheiroParcialGols);
+
+    /// <summary>
+    /// Executa a temporada headless completa e devolve, além do estado final,
+    /// as três famílias de estatísticas de temporada comparáveis
+    /// estruturalmente (RN-30): o ranking de artilharia
+    /// (<see cref="SeasonRankingJogadores"/>), os <see cref="SeasonRecords"/>
+    /// acumulados pelo loop (<see cref="SeasonCalendario.Records"/>, Tarefa
+    /// 9.1) e as estatísticas coletivas por clube
+    /// (<see cref="EstatisticaClubeTemporada"/>, Tarefa 9.3, com
+    /// aproveitamento enriquecido pela classificação real do Brasileirão) —
+    /// todas derivadas exclusivamente do log agregado de <c>EventoDePartida</c>
+    /// (RN-09) exposto por <see cref="EstatisticaAggregator.EventosAcumulados"/>
+    /// (Tarefa 9.4), nunca de estado auxiliar.
+    /// </summary>
+    private static (
+        SeasonState EstadoFinal,
+        SeasonRankingJogadores Ranking,
+        SeasonRecords Records,
+        IReadOnlyDictionary<ClubeParticipanteId, EstatisticaClubeTemporada> Clubes) ExecutarTemporadaEstatisticas(
+            int seedMestre, TorneiosParticipantes torneios, IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes)
+    {
+        var temporada = new Temporada((ulong)seedMestre);
+        var loop = CriarLoop();
+        temporada.AvancarParaEmAndamento();
+
+        var seasonEngine = new RandomEngine(seedMestre);
+        var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
+
+        // Tarefa 9.4: agregador da temporada assinado ao MESMO bus desde
+        // antes do início do loop — o log observável é o snapshot read-only
+        // exposto pelo agregador (L15/ADR-009).
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        var eventBus = new InProcessEventBus();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
+
+        var log = agregadorEstatisticas.EventosAcumulados;
+        var ranking = SeasonRankingJogadores.Derivar(log);
+        var clubes = EstatisticaClubeTemporada.Derivar(log, calendario.ClassificacaoBrasileirao.Classificacoes);
+
+        return (temporada.Estado, ranking, calendario.Records, clubes);
+    }
+
+    [Theory]
+    [MemberData(nameof(TresSeedsVariadas))]
+    public void ExecutarTemporadaCompleta_MesmoSeedMestre_ProduzMesmasEstatisticasDeTemporada(int seedMestre)
+    {
+        var (torneios, clubesParticipantes) = CriarFixtureTresTorneios();
+
+        var execucao1 = ExecutarTemporadaEstatisticas(seedMestre, torneios, clubesParticipantes);
+        var execucao2 = ExecutarTemporadaEstatisticas(seedMestre, torneios, clubesParticipantes);
+
+        Assert.Equal(SeasonState.Encerrada, execucao1.EstadoFinal);
+        Assert.Equal(SeasonState.Encerrada, execucao2.EstadoFinal);
+
+        // As estatísticas exercitam conteúdo real (não é "apenas não nulo"):
+        // a temporada headless encerrou com partidas de verdade.
+        Assert.NotEmpty(execucao1.Ranking.Artilharia);
+        Assert.NotEmpty(execucao1.Clubes);
+        Assert.True(
+            execucao1.Records.MaiorGoleadaDiferenca > 0
+            || execucao1.Records.MaiorSequenciaVitorias > 0
+            || execucao1.Records.MaiorSequenciaInvencibilidade > 0
+            || execucao1.Records.ArtilheiroParcialGols > 0,
+            "Os records deveriam refletir partidas encerradas reais (estado não vazio).");
+
+        // Comparação estrutural (L9): projeção do estado público/semântico —
+        // nunca igualdade de record struct com coleções privadas (comparadas
+        // por referência) nem ordem de dicionário (não garantida, RN-30).
+        Assert.Equal(execucao1.Ranking.Artilharia, execucao2.Ranking.Artilharia);
+        Assert.Equal(ProjetarRecords(execucao1.Records), ProjetarRecords(execucao2.Records));
+        Assert.Equal(
+            execucao1.Clubes.OrderBy(kv => kv.Key.Value).Select(kv => (kv.Key, kv.Value)),
+            execucao2.Clubes.OrderBy(kv => kv.Key.Value).Select(kv => (kv.Key, kv.Value)));
+    }
+
+    [Fact]
+    public void ExecutarTemporadaCompleta_SeedsDiferentes_ProduzemDivergenciaEstruturalNasEstatisticasDeTemporada()
+    {
+        var (torneios, clubesParticipantes) = CriarFixtureTresTorneios();
+
+        var resultados = new[] { 111, 222, 333 }
+            .Select(seed => ExecutarTemporadaEstatisticas(seed, torneios, clubesParticipantes))
+            .ToList();
+
+        var baseRanking = resultados[0].Ranking.Artilharia;
+        var baseRecords = ProjetarRecords(resultados[0].Records);
+        var baseClubes = resultados[0].Clubes.OrderBy(kv => kv.Key.Value).Select(kv => (kv.Key, kv.Value)).ToList();
+
+        // Controle negativo (mesmo padrão da Tarefa 8.6): nem todos os
+        // resultados são idênticos entre seeds diferentes — ao menos uma das
+        // três famílias (ranking de artilharia, records, estatísticas
+        // coletivas por clube) diverge. Prova que a comparação do teste
+        // acima exerce conteúdo distinto, não apenas a mesma estrutura
+        // vazia/constante.
+        bool algumaDivergencia = resultados
+            .Skip(1)
+            .Any(r =>
+                !r.Ranking.Artilharia.SequenceEqual(baseRanking)
+                || !ProjetarRecords(r.Records).Equals(baseRecords)
+                || !r.Clubes.OrderBy(kv => kv.Key.Value).Select(kv => (kv.Key, kv.Value)).SequenceEqual(baseClubes));
+
+        Assert.True(algumaDivergencia, "Seeds diferentes deveriam produzir ao menos uma divergência estrutural nas estatísticas de temporada.");
     }
 }

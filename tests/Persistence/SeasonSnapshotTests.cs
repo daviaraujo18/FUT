@@ -242,6 +242,37 @@ public class SeasonSnapshotTests
 
         var temporada = new TemporadaSnapshot(TemporadaId.New(), Seed: 12345UL, SeasonState.EmAndamento, DateTime.UtcNow);
 
+        // BF9-12 (pós-Sprint 9): o snapshot passou a persistir o log acumulado
+        // (EventosAcumulados) e os recordes de temporada (Records). A fixture
+        // agora inclui um exemplo de cada para o round-trip exercitá-los.
+        var eventoDePartidaSnapshot = new EventoDePartidaSnapshot(
+            TimestampTick: 45000L,
+            Tipo: "Gol",
+            AutorId: jogador1.Id,
+            AlvoId: null,
+            ClubeId: clubeParticipanteId,
+            MatchId: 4242UL,
+            PosX: 98.5,
+            PosY: 34.0,
+            Descricao: "Gol de fixture.",
+            Metadata: new Dictionary<string, string> { ["tipo"] = "penalti_disputa" });
+
+        var recordsSnapshot = new SeasonRecordsSnapshot(
+            MaiorGoleadaDiferenca: 2,
+            MaiorGoleadaVencedorId: clubeParticipanteId,
+            MaiorGoleadaPerdedorId: ClubeParticipanteId.New(),
+            MaiorGoleadaGolsVencedor: 3,
+            MaiorGoleadaGolsPerdedor: 1,
+            MaiorSequenciaVitoriasClubeId: clubeParticipanteId,
+            MaiorSequenciaVitorias: 2,
+            MaiorSequenciaInvencibilidadeClubeId: clubeParticipanteId,
+            MaiorSequenciaInvencibilidade: 3,
+            ArtilheiroParcialId: jogador1.Id,
+            ArtilheiroParcialGols: 2,
+            SequenciasVitoriasEmAndamento: new[] { new SequenciaClubeSnapshot(clubeParticipanteId, 1) },
+            SequenciasInvencibilidadeEmAndamento: new[] { new SequenciaClubeSnapshot(clubeParticipanteId, 2) },
+            GolsPorJogador: new[] { new GolsJogadorSnapshot(jogador1.Id, 2) });
+
         return new SeasonSnapshot(
             SchemaVersion: SchemaVersion.Atual,
             Temporada: temporada,
@@ -251,7 +282,9 @@ public class SeasonSnapshotTests
             EstatisticasJogadores: new[] { estatisticaJogador },
             EstatisticasClubes: new[] { estatisticaClube },
             ConfrontosMataMata: Array.Empty<ConfrontoMataMataSnapshot>(),
-            Orquestracao: null);
+            Orquestracao: null,
+            EventosAcumulados: new[] { eventoDePartidaSnapshot },
+            Records: recordsSnapshot);
     }
 
     [Fact]
@@ -329,6 +362,69 @@ public class SeasonSnapshotTests
 
         Assert.Equal(esperado.EstatisticasJogadores, atual.EstatisticasJogadores);
         Assert.Equal(esperado.EstatisticasClubes, atual.EstatisticasClubes);
+
+        // BF9-12 (pós-Sprint 9): comparação campo a campo dos novos campos,
+        // pois (1) EventoDePartidaSnapshot contém dicionário Metadata (igualdade
+        // de record é por referência) e (2) SeasonRecordsSnapshot contém listas
+        // (idem — record equality não desce nos elementos).
+        AssertEventosAcumuladosIguais(esperado.EventosAcumulados, atual.EventosAcumulados);
+        AssertRecordsIguais(esperado.Records, atual.Records);
+    }
+
+    private static void AssertEventosAcumuladosIguais(
+        IReadOnlyList<EventoDePartidaSnapshot> esperado,
+        IReadOnlyList<EventoDePartidaSnapshot> atual)
+    {
+        Assert.Equal(esperado.Count, atual.Count);
+        for (int i = 0; i < esperado.Count; i++)
+        {
+            Assert.Equal(esperado[i].TimestampTick, atual[i].TimestampTick);
+            Assert.Equal(esperado[i].Tipo, atual[i].Tipo);
+            Assert.Equal(esperado[i].AutorId, atual[i].AutorId);
+            Assert.Equal(esperado[i].AlvoId, atual[i].AlvoId);
+            Assert.Equal(esperado[i].ClubeId, atual[i].ClubeId);
+            Assert.Equal(esperado[i].MatchId, atual[i].MatchId);
+            Assert.Equal(esperado[i].PosX, atual[i].PosX);
+            Assert.Equal(esperado[i].PosY, atual[i].PosY);
+            Assert.Equal(esperado[i].Descricao, atual[i].Descricao);
+
+            // Dicionário é comparado chave a chave (igualdade de referência
+            // no record); valores são strings (ToString() no save).
+            var esperadoMetadata = esperado[i].Metadata ?? new Dictionary<string, string>();
+            var atualMetadata = atual[i].Metadata ?? new Dictionary<string, string>();
+            Assert.Equal(esperadoMetadata.Count, atualMetadata.Count);
+            foreach (var (chave, valor) in esperadoMetadata)
+            {
+                Assert.True(atualMetadata.TryGetValue(chave, out var valorAtual), $"Metadata não contém chave '{chave}'.");
+                Assert.Equal(valor, valorAtual);
+            }
+        }
+    }
+
+    private static void AssertRecordsIguais(SeasonRecordsSnapshot? esperado, SeasonRecordsSnapshot? atual)
+    {
+        Assert.Equal(esperado is null, atual is null);
+        if (esperado is null || atual is null)
+            return;
+
+        Assert.Equal(esperado.MaiorGoleadaDiferenca, atual.MaiorGoleadaDiferenca);
+        Assert.Equal(esperado.MaiorGoleadaVencedorId, atual.MaiorGoleadaVencedorId);
+        Assert.Equal(esperado.MaiorGoleadaPerdedorId, atual.MaiorGoleadaPerdedorId);
+        Assert.Equal(esperado.MaiorGoleadaGolsVencedor, atual.MaiorGoleadaGolsVencedor);
+        Assert.Equal(esperado.MaiorGoleadaGolsPerdedor, atual.MaiorGoleadaGolsPerdedor);
+        Assert.Equal(esperado.MaiorSequenciaVitoriasClubeId, atual.MaiorSequenciaVitoriasClubeId);
+        Assert.Equal(esperado.MaiorSequenciaVitorias, atual.MaiorSequenciaVitorias);
+        Assert.Equal(esperado.MaiorSequenciaInvencibilidadeClubeId, atual.MaiorSequenciaInvencibilidadeClubeId);
+        Assert.Equal(esperado.MaiorSequenciaInvencibilidade, atual.MaiorSequenciaInvencibilidade);
+        Assert.Equal(esperado.ArtilheiroParcialId, atual.ArtilheiroParcialId);
+        Assert.Equal(esperado.ArtilheiroParcialGols, atual.ArtilheiroParcialGols);
+
+        // Overload IEnumerable do xUnit compara elemento a elemento por valor
+        // (SequenciaClubeSnapshot/GolsJogadorSnapshot são records sem coleções
+        // internas — Equals por valor é seguro aqui).
+        Assert.Equal(esperado.SequenciasVitoriasEmAndamento, atual.SequenciasVitoriasEmAndamento);
+        Assert.Equal(esperado.SequenciasInvencibilidadeEmAndamento, atual.SequenciasInvencibilidadeEmAndamento);
+        Assert.Equal(esperado.GolsPorJogador, atual.GolsPorJogador);
     }
 
     private static void AssertClubesIguais(ClubeParticipanteSnapshot esperado, ClubeParticipanteSnapshot atual)

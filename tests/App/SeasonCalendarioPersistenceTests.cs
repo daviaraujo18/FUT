@@ -128,7 +128,14 @@ public class SeasonCalendarioPersistenceTests
         var loop = CriarLoop();
 
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         Assert.True(calendario.TemporadaCompleta);
         Assert.Equal(SeasonState.Encerrada, temporada.Estado);
@@ -144,6 +151,8 @@ public class SeasonCalendarioPersistenceTests
                 EstatisticasJogadoresVazias(),
                 EstatisticasClubesVazias(),
                 caminho,
+                eventosAcumulados: Array.Empty<global::FutSimulator.Persistence.EventoDePartidaSnapshot>(),
+                records: null,
                 confrontosMataMata: calendario.ObterTodosOsConfrontosMataMata(),
                 orquestracao: calendario.ParaOrquestracaoSnapshot());
 

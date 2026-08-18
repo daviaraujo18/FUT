@@ -1,8 +1,11 @@
 using FutSimulator.CompetitionSystem;
 using FutSimulator.Core;
+using FutSimulator.Debug;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
+using FutSimulator.World;
 
 namespace FutSimulator.App;
 
@@ -31,6 +34,22 @@ public sealed class SeasonLoopOrquestrador
     private readonly IMatchSetupService _matchSetupService;
     private readonly Action? _aoIniciarExecucaoDeRodada;
 
+    /// <summary>
+    /// Correção pós-code-review da Sprint 9 (achado 🔴 — duplicação de
+    /// fiação): agrupa o trio <see cref="IEventBus"/>/
+    /// <see cref="EstatisticaAggregator"/>/<see cref="DebugInspector"/> já
+    /// assinado entre si (BF9-13) como um único parâmetro opcional "tudo ou
+    /// nada" — em vez de 3 parâmetros nuláveis independentes cuja
+    /// combinação parcial só era rejeitada em runtime (achado 🟡 #2). Passado
+    /// pelo chamador (em produção, <see cref="CompositionRoot"/>) quando já
+    /// possui um conjunto pronto; omitido para que o orquestrador monte o seu
+    /// próprio via <see cref="CriarConjuntoFresco"/>.
+    /// </summary>
+    public readonly record struct FiacaoInicial(
+        IEventBus EventBus,
+        EstatisticaAggregator EstatisticaAggregator,
+        DebugInspector InspectorDebug);
+
     public SeasonLoopOrquestrador(
         IDraftOrchestrator draftOrchestrator,
         IEscalacaoValidator escalacaoValidator,
@@ -39,7 +58,8 @@ public sealed class SeasonLoopOrquestrador
         CompetitionOrquestrador competitionOrquestrador,
         MataMataOrquestrador mataMataOrquestrador,
         IMatchSetupService matchSetupService,
-        Action? aoIniciarExecucaoDeRodada = null)
+        Action? aoIniciarExecucaoDeRodada = null,
+        FiacaoInicial? fiacaoInicial = null)
     {
         _draftOrchestrator = draftOrchestrator ?? throw new ArgumentNullException(nameof(draftOrchestrator));
         _escalacaoValidator = escalacaoValidator ?? throw new ArgumentNullException(nameof(escalacaoValidator));
@@ -49,7 +69,98 @@ public sealed class SeasonLoopOrquestrador
         _mataMataOrquestrador = mataMataOrquestrador ?? throw new ArgumentNullException(nameof(mataMataOrquestrador));
         _matchSetupService = matchSetupService ?? throw new ArgumentNullException(nameof(matchSetupService));
         _aoIniciarExecucaoDeRodada = aoIniciarExecucaoDeRodada;
+
+        // BF9-13 (fiação única): quando o chamador (em produção, o
+        // CompositionRoot/AppHost) já possui um IEventBus/EstatisticaAggregator/
+        // DebugInspector montados — e já assinados entre si — este orquestrador
+        // os adota como o conjunto "corrente" (exposto por EventBus/
+        // EstatisticaAggregator/InspectorDebug abaixo) em vez de criar os seus
+        // próprios, desconectados. Quando nenhum é informado (uso isolado em
+        // teste/CriarLoop), cria um conjunto próprio já assinado — mesmo
+        // comportamento de antes, via CriarConjuntoFresco (fonte única desta
+        // sequência, achado 🔴 do code review pós-Sprint 9 — nunca mais
+        // duplicada entre construtor/IniciarNovaTemporada/CompositionRoot).
+        // IniciarNovaTemporada (RF-01) sempre SUBSTITUI este conjunto corrente
+        // por um conjunto 100% fresco a cada nova temporada (CA2 — nenhum
+        // vazamento de estado entre execuções), nunca reaproveitando o
+        // conjunto inicial após a primeira substituição.
+        if (fiacaoInicial is { } fiacao)
+        {
+            EventBus = fiacao.EventBus;
+            EstatisticaAggregator = fiacao.EstatisticaAggregator;
+            InspectorDebug = fiacao.InspectorDebug;
+        }
+        else
+        {
+            (EventBus, EstatisticaAggregator, InspectorDebug) = CriarConjuntoFresco();
+        }
     }
+
+    /// <summary>
+    /// Correção pós-code-review da Sprint 9 (achado 🔴 — duplicação de
+    /// fiação): única fonte da sequência "criar <see cref="InProcessEventBus"/>
+    /// + <see cref="EstatisticaAggregator"/> + <see cref="DebugInspector"/>,
+    /// então assinar os dois últimos ao bus" — antes duplicada verbatim no
+    /// construtor (branch sem <see cref="FiacaoInicial"/>) e em
+    /// <see cref="IniciarNovaTemporada"/>. Uma mudança futura na
+    /// ordem/lógica de assinatura precisa alterar apenas este método para
+    /// valer nos dois pontos, eliminando o risco de reintroduzir
+    /// silenciosamente a classe de bug corrigida pelo BF9-13 (fiação
+    /// divergente/desconectada).
+    /// </summary>
+    internal static (IEventBus EventBus, EstatisticaAggregator EstatisticaAggregator, DebugInspector InspectorDebug) CriarConjuntoFresco()
+    {
+        var eventBus = new InProcessEventBus();
+        var estatisticaAggregator = new EstatisticaAggregator();
+        estatisticaAggregator.Subscribe(eventBus);
+        var inspectorDebug = new DebugInspector();
+        inspectorDebug.Subscribe(eventBus);
+
+        return (eventBus, estatisticaAggregator, inspectorDebug);
+    }
+
+    /// <summary>
+    /// BF9-13 — barramento de eventos "corrente" deste orquestrador: o mesmo
+    /// recebido do <c>AppHost</c>/<c>CompositionRoot</c> no construtor (fiação
+    /// única) até a primeira chamada de <see cref="IniciarNovaTemporada"/>, que
+    /// o substitui por um bus 100% fresco por nova temporada (RF-01/CA2).
+    /// Nunca criado paralelamente ao de <c>AppHost</c> — ver <see cref="AppHost.EventBus"/>.
+    /// </summary>
+    /// <remarks>
+    /// <b>Armadilha para consumidores de vida longa (achado 🔴 do code
+    /// review pós-Sprint 9):</b> esta propriedade É REATRIBUÍDA — não
+    /// mutada — a cada <see cref="IniciarNovaTemporada"/>. Um consumidor que
+    /// capture a instância (<c>var bus = appHost.EventBus;</c>) e
+    /// <c>Subscribe</c> a ela ANTES de uma rejogabilidade fica preso ao bus
+    /// órfão da temporada anterior, sem nenhum evento da nova — sem aviso em
+    /// tempo de compilação ou de execução. <c>AppHost.EventBus</c> em si
+    /// nunca fica desconectado (é um pass-through ao vivo para esta
+    /// propriedade), mas qualquer assinatura feita diretamente na instância
+    /// antiga fica. Consumidores da Sprint 10 (<c>Presentation.Text</c>) que
+    /// precisem sobreviver a uma nova temporada devem re-assinar
+    /// (<c>Subscribe</c>) após cada chamada a <see cref="IniciarNovaTemporada"/>,
+    /// lendo <see cref="EventBus"/> de novo em vez de reaproveitar a
+    /// referência antiga.
+    /// </remarks>
+    public IEventBus EventBus { get; private set; }
+
+    /// <summary>
+    /// BF9-13 — acumulador de estatísticas "corrente" deste orquestrador,
+    /// já assinado a <see cref="EventBus"/>: o mesmo recebido do
+    /// <c>AppHost</c>/<c>CompositionRoot</c> no construtor até a primeira
+    /// chamada de <see cref="IniciarNovaTemporada"/>, que o substitui por um
+    /// acumulador 100% fresco por nova temporada (RF-01/CA2).
+    /// </summary>
+    public EstatisticaAggregator EstatisticaAggregator { get; private set; }
+
+    /// <summary>
+    /// BF9-13 — inspetor de debug "corrente" deste orquestrador, já assinado a
+    /// <see cref="EventBus"/>: o mesmo recebido do <c>AppHost</c>/
+    /// <c>CompositionRoot</c> no construtor até a primeira chamada de
+    /// <see cref="IniciarNovaTemporada"/>, que o substitui por um inspetor
+    /// 100% fresco por nova temporada (RF-01/CA2).
+    /// </summary>
+    public DebugInspector InspectorDebug { get; private set; }
 
     /// <summary>
     /// Tarefa 8.12 — <c>true</c> quando o loop de temporada está num ponto
@@ -64,6 +175,31 @@ public sealed class SeasonLoopOrquestrador
     /// Verdadeiro por padrão (fora de qualquer execução de rodada).
     /// </summary>
     public bool PodeSalvar { get; private set; } = true;
+
+    /// <summary>
+    /// Relatório de debug da temporada (Tarefa 9.7) gerado DE FATO ao final
+    /// de <see cref="ExecutarTemporadaCompleta"/> — primeiro consumidor real
+    /// de produção de <c>DebugInspector</c>/<c>EventLogFormatter</c> (Sprint
+    /// 6, RF-28/RF-29, L17). <c>null</c> enquanto a temporada não foi
+    /// encerrada pelo loop. Quando a execução rodou sem <c>modoDebug = true</c>
+    /// (caminho headless padrão da Sprint 8), cada entrada reporta
+    /// explicitamente "indisponível" (<see cref="DebugConsultaResultado.Indisponivel"/>)
+    /// — nunca exceção nem falha silenciosa.
+    /// </summary>
+    public IReadOnlyList<RelatorioPartidaDebug>? RelatorioDebug { get; private set; }
+
+    /// <summary>
+    /// Resumo de fim de temporada (Tarefa 9.9, RF-08) composto DE FATO ao
+    /// final de <see cref="ExecutarTemporadaCompleta"/> — no mesmo ponto em
+    /// que <see cref="RelatorioDebug"/> é gerado. Output único, imutável e
+    /// determinístico da temporada encerrada: campeões dos três torneios,
+    /// classificação final do Brasileirão, artilheiro/assistente, recordes,
+    /// estatísticas por clube e o relatório de debug. <c>null</c> enquanto a
+    /// temporada não foi encerrada pelo loop — a consulta pública é feita via
+    /// <see cref="ObterResumoDeTemporada"/>, que exige
+    /// <see cref="SeasonState.Encerrada"/> (guarda explícita).
+    /// </summary>
+    public ResumoDeTemporada? Resumo { get; private set; }
 
     /// <summary>
     /// Executa o Draft global como primeira etapa obrigatória do loop de
@@ -108,6 +244,44 @@ public sealed class SeasonLoopOrquestrador
                 $"o Draft ainda não foi concluído. Estado atual: '{temporada.Estado}', " +
                 $"esperado: '{SeasonState.EmAndamento}'.");
         }
+    }
+
+    /// <summary>
+    /// Tarefa 9.9 — devolve o <see cref="ResumoDeTemporada"/> da temporada
+    /// encerrada (RF-08). Reforça, no nível de orquestração do loop, que o
+    /// resumo só pode ser consultado após o encerramento: quando
+    /// <paramref name="temporada"/>.<see cref="Temporada.Estado"/> ainda não é
+    /// <see cref="SeasonState.Encerrada"/>, a consulta falha explicitamente —
+    /// nunca retorna um resumo parcial/inexistente. O resumo em si é
+    /// composto pelo próprio loop (<see cref="ExecutarTemporadaCompleta"/>) —
+    /// este método nunca recalcula nada, apenas devolve o estado já produzido.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Quando <paramref name="temporada"/> é nula.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Lançada quando a temporada ainda não foi encerrada (<see cref="Temporada.Estado"/>
+    /// diferente de <see cref="SeasonState.Encerrada"/>) ou quando o resumo
+    /// ainda não foi composto pelo loop (temporada encerrada fora de
+    /// <see cref="ExecutarTemporadaCompleta"/>).
+    /// </exception>
+    public ResumoDeTemporada ObterResumoDeTemporada(Temporada temporada)
+    {
+        ArgumentNullException.ThrowIfNull(temporada);
+
+        if (temporada.Estado != SeasonState.Encerrada)
+        {
+            throw new InvalidOperationException(
+                $"O resumo de temporada (RF-08) só pode ser consultado após o encerramento: " +
+                $"Estado atual: '{temporada.Estado}', esperado: '{SeasonState.Encerrada}'.");
+        }
+
+        if (Resumo is null)
+        {
+            throw new InvalidOperationException(
+                "O resumo de temporada ainda não foi composto: a temporada foi encerrada fora do " +
+                "fluxo de ExecutarTemporadaCompleta, que é quem produz o ResumoDeTemporada (Tarefa 9.9).");
+        }
+
+        return Resumo;
     }
 
     /// <summary>
@@ -288,6 +462,38 @@ public sealed class SeasonLoopOrquestrador
     /// (prorrogação/pênaltis) é disparada via <see cref="MataMataOrquestrador"/>
     /// antes de a fase ser considerada completa.
     /// </para>
+    /// <para>
+    /// <b>Tarefa 9.1/9.4 (recordes de temporada e log acumulado):</b> durante
+    /// toda a execução, este método consome a acumulação do log de
+    /// <c>EventoDePartida</c> da temporada inteira mantida pelo
+    /// <see cref="Stats.EstatisticaAggregator"/> recebido em
+    /// <paramref name="agregadorEstatisticas"/> — assinado pelo chamador
+    /// (em produção: <c>AppHost</c>/<c>CompositionRoot</c>, Tarefa 9.4) ao
+    /// <see cref="IEventBus"/> desde o início da temporada (Draft), nunca
+    /// partida a partida (L15/ADR-009 — assinante de vida longa segmenta por
+    /// <c>MatchId</c>). Nenhuma assinatura/acumulação é duplicada aqui: o
+    /// loop apenas tira snapshots do log já acumulado para derivar, por
+    /// partida encerrada — incluindo as partidas de desempate de mata-mata —
+    /// os gols por jogador via
+    /// <see cref="Stats.EstatisticaAggregator.DerivarEstatisticasJogadores"/>
+    /// sobre o log filtrado pelo <c>MatchId</c> da partida em questão (nunca
+    /// do log inteiro) e aplicá-los a
+    /// <see cref="SeasonCalendario.Records"/> via
+    /// <see cref="Stats.SeasonRecords.RegistrarPartida"/> (Sprint 6, sem
+    /// reimplementação — RF-08, RN-09).
+    /// </para>
+    /// <para>
+    /// <b>Tarefa 9.7 (relatório de debug — consumidor real de produção):</b>
+    /// ao encerrar a temporada, este método gera de fato o
+    /// <see cref="RelatorioDebugTemporada"/> a partir do log acumulado
+    /// (Tarefa 9.4) e do <see cref="DebugInspector"/> recebido em
+    /// <paramref name="inspectorDebug"/> — primeiro consumidor real de
+    /// <c>DebugInspector</c>/<c>EventLogFormatter</c> (Sprint 6, L17),
+    /// exposto em <see cref="RelatorioDebug"/>. Quando
+    /// <paramref name="modoDebug"/> é <c>false</c> (caminho headless padrão
+    /// da Sprint 8), as partidas rodam sem metadados de debug e o relatório
+    /// reporta "indisponível" por partida, sem exceção.
+    /// </para>
     /// </remarks>
     public void ExecutarTemporadaCompleta(
         Temporada temporada,
@@ -295,26 +501,25 @@ public sealed class SeasonLoopOrquestrador
         TorneiosParticipantes torneios,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        EstatisticaAggregator agregadorEstatisticas,
+        DebugInspector inspectorDebug,
+        bool modoDebug = false)
     {
-        ArgumentNullException.ThrowIfNull(calendario);
-        ArgumentNullException.ThrowIfNull(torneios);
-        ArgumentNullException.ThrowIfNull(clubesParticipantes);
-        ArgumentNullException.ThrowIfNull(seasonEngine);
-        ArgumentNullException.ThrowIfNull(eventBus);
-        GarantirProntoParaProximaEtapa(temporada);
-
-        bool progrediuNesteCiclo;
+        // Tarefa 10.1: ExecutarTemporadaCompleta deixa de conter sua própria
+        // lógica de progressão de ciclo — passa a ser um laço fino em torno
+        // de ExecutarProximoPasso, que é quem de fato tenta avançar os três
+        // torneios e processa o encerramento (única fonte da lógica de
+        // ciclo/cursor, nunca duplicada). Comportamento observável idêntico
+        // ao já testado nas Sprints 8/9: roda até nenhum torneio progredir
+        // mais em um ciclo, então valida completude/encerramento.
+        ResultadoPassoExecucao passo;
         do
         {
-            progrediuNesteCiclo = false;
-
-            progrediuNesteCiclo |= ExecutarProximaRodadaBrasileirao(calendario, clubesParticipantes, seasonEngine, eventBus);
-            progrediuNesteCiclo |= ExecutarProximaEtapaCopaDoBrasil(
-                calendario, torneios, clubesParticipantes, seasonEngine, eventBus);
-            progrediuNesteCiclo |= ExecutarProximaEtapaLibertadores(
-                calendario, torneios, clubesParticipantes, seasonEngine, eventBus);
-        } while (progrediuNesteCiclo);
+            passo = ExecutarProximoPasso(
+                temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus,
+                agregadorEstatisticas, inspectorDebug, modoDebug);
+        } while (passo.AlgumTorneioProgrediu);
 
         if (!calendario.TemporadaCompleta)
         {
@@ -322,13 +527,149 @@ public sealed class SeasonLoopOrquestrador
                 "O calendário não pôde ser resolvido por completo (RF-07) — verifique se todos os " +
                 "torneios foram gerados corretamente antes de chamar ExecutarTemporadaCompleta.");
         }
+    }
 
-        var encerramento = temporada.Encerrar();
-        if (encerramento.IsFailure)
+    /// <summary>
+    /// Tarefa 10.1 — resultado explícito de uma chamada a
+    /// <see cref="ExecutarProximoPasso"/>: qual(is) torneio(s) progrediram
+    /// naquele único ciclo de tentativa, se o calendário da temporada como
+    /// um todo já está completo (<see cref="SeasonCalendario.TemporadaCompleta"/>)
+    /// e se o encerramento (campeões, <see cref="Resumo"/>,
+    /// <see cref="RelatorioDebug"/>) foi processado nesta chamada.
+    /// </summary>
+    public readonly record struct ResultadoPassoExecucao(
+        bool BrasileiraoProgrediu,
+        bool CopaDoBrasilProgrediu,
+        bool LibertadoresProgrediu,
+        bool TemporadaCompleta,
+        bool EncerramentoProcessado)
+    {
+        /// <summary>
+        /// <c>true</c> quando ao menos um dos três torneios avançou neste
+        /// passo (uma rodada/etapa resolvida) — usado pelo próprio
+        /// <see cref="ExecutarTemporadaCompleta"/> para saber quando parar de
+        /// chamar <see cref="ExecutarProximoPasso"/> em loop (mesmo critério
+        /// de parada do antigo <c>do/while</c> atômico, agora expresso aqui).
+        /// </summary>
+        public bool AlgumTorneioProgrediu =>
+            BrasileiraoProgrediu || CopaDoBrasilProgrediu || LibertadoresProgrediu;
+    }
+
+    /// <summary>
+    /// Tarefa 10.1 — executa <b>um único ciclo</b> de tentativa de progressão
+    /// nos três torneios da temporada (mesma ordem fixa já documentada em
+    /// <see cref="ExecutarTemporadaCompleta"/>: Brasileirão, Copa do Brasil,
+    /// Libertadores), reaproveitando 100% das três funções privadas de
+    /// progressão já existentes desde a Tarefa 8.4 — nenhuma lógica de
+    /// ciclo/cursor é duplicada aqui ou em <see cref="ExecutarTemporadaCompleta"/>,
+    /// que passa a ser apenas um laço fino em torno deste método. É o ponto
+    /// real de pausa entre rodadas: um chamador (em produção,
+    /// <c>Presentation.Text</c>, Tarefa 10.3) pode invocar este método uma
+    /// vez, inspecionar o <see cref="ResultadoPassoExecucao"/> e o estado
+    /// intermediário do <paramref name="calendario"/>/<see cref="Resumo"/>,
+    /// e decidir livremente se continua, salva (<see cref="PodeSalvar"/> já
+    /// volta a <c>true</c> assim que este método retorna) ou encerra a
+    /// sessão — sem reimplementar nenhuma lógica de progressão do calendário.
+    /// </summary>
+    /// <remarks>
+    /// Quando o passo resolve a última rodada/etapa pendente dos três
+    /// torneios (<see cref="SeasonCalendario.TemporadaCompleta"/> passa a
+    /// <c>true</c> nesta própria chamada) e a temporada ainda não estava
+    /// encerrada, este método processa o encerramento na mesma chamada
+    /// (<see cref="Temporada.Encerrar"/>, <see cref="RelatorioDebug"/>,
+    /// <see cref="Resumo"/> — mesma composição que antes só acontecia ao
+    /// final do laço atômico de <see cref="ExecutarTemporadaCompleta"/>),
+    /// sinalizado por <see cref="ResultadoPassoExecucao.EncerramentoProcessado"/>.
+    /// Chamadas seguintes com a temporada já completa/encerrada não
+    /// progridem nenhum torneio nem reprocessam o encerramento.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// Quando <paramref name="calendario"/>, <paramref name="torneios"/>,
+    /// <paramref name="clubesParticipantes"/>, <paramref name="seasonEngine"/>,
+    /// <paramref name="eventBus"/>, <paramref name="agregadorEstatisticas"/>
+    /// ou <paramref name="inspectorDebug"/> são nulos.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Quando o Draft ainda não foi concluído (RN-10).</exception>
+    public ResultadoPassoExecucao ExecutarProximoPasso(
+        Temporada temporada,
+        SeasonCalendario calendario,
+        TorneiosParticipantes torneios,
+        IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
+        IRandomEngine seasonEngine,
+        IEventBus eventBus,
+        EstatisticaAggregator agregadorEstatisticas,
+        DebugInspector inspectorDebug,
+        bool modoDebug = false)
+    {
+        ArgumentNullException.ThrowIfNull(calendario);
+        ArgumentNullException.ThrowIfNull(torneios);
+        ArgumentNullException.ThrowIfNull(clubesParticipantes);
+        ArgumentNullException.ThrowIfNull(seasonEngine);
+        ArgumentNullException.ThrowIfNull(eventBus);
+        ArgumentNullException.ThrowIfNull(agregadorEstatisticas);
+        ArgumentNullException.ThrowIfNull(inspectorDebug);
+
+        // Idempotência do "fim de fila" (Tarefa 10.1): quando o calendário já
+        // está completo (encerramento já processado por uma chamada anterior
+        // deste mesmo método), um passo extra não deve exigir RN-10 (o Draft
+        // já não é mais o estado corrente — a temporada está Encerrada) nem
+        // tentar progredir nada. Sem esta guarda, chamar ExecutarProximoPasso
+        // uma vez a mais após a temporada terminar (comportamento normal do
+        // laço fino de ExecutarTemporadaCompleta, que só para quando um ciclo
+        // inteiro não progride nada) quebraria GarantirProntoParaProximaEtapa.
+        if (calendario.TemporadaCompleta)
         {
-            throw new InvalidOperationException(
-                $"Falha ao encerrar a temporada após o calendário completo: {encerramento.Error.Message}");
+            return new ResultadoPassoExecucao(
+                BrasileiraoProgrediu: false, CopaDoBrasilProgrediu: false, LibertadoresProgrediu: false,
+                TemporadaCompleta: true, EncerramentoProcessado: false);
         }
+
+        GarantirProntoParaProximaEtapa(temporada);
+
+        bool brasileiraoProgrediu = ExecutarProximaRodadaBrasileirao(
+            calendario, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+        bool copaDoBrasilProgrediu = ExecutarProximaEtapaCopaDoBrasil(
+            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+        bool libertadoresProgrediu = ExecutarProximaEtapaLibertadores(
+            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+
+        bool temporadaCompleta = calendario.TemporadaCompleta;
+        bool encerramentoProcessado = false;
+
+        if (temporadaCompleta && temporada.Estado != SeasonState.Encerrada)
+        {
+            var encerramento = temporada.Encerrar();
+            if (encerramento.IsFailure)
+            {
+                throw new InvalidOperationException(
+                    $"Falha ao encerrar a temporada após o calendário completo: {encerramento.Error.Message}");
+            }
+
+            // Tarefa 9.7 (CA1): o relatório de debug da temporada é gerado DE
+            // FATO aqui, no encerramento do loop — não apenas instanciado em
+            // teste isolado do módulo Debug (L17). Composição pura sobre o log
+            // acumulado (Tarefa 9.4) + a API pública do módulo Debug (Sprint 6);
+            // nenhuma lógica de agregação de debug reimplementada.
+            RelatorioDebug = RelatorioDebugTemporada.Gerar(
+                agregadorEstatisticas.EventosAcumulados, inspectorDebug);
+
+            // Tarefa 9.9: o resumo de fim de temporada (RF-08) é composto DE
+            // FATO aqui, no encerramento do loop — composição pura e imutável
+            // sobre o estado final já produzido pelas Tarefas 8.5/9.1/9.2/9.3/9.7,
+            // sem recalcular nenhuma lógica existente (ver
+            // ResumoDeTemporada.Compor). Consulta pública via
+            // ObterResumoDeTemporada, que exige SeasonState.Encerrada.
+            Resumo = ResumoDeTemporada.Compor(
+                calendario,
+                torneios.ConfigBrasileirao,
+                agregadorEstatisticas.EventosAcumulados,
+                RelatorioDebug);
+
+            encerramentoProcessado = true;
+        }
+
+        return new ResultadoPassoExecucao(
+            brasileiraoProgrediu, copaDoBrasilProgrediu, libertadoresProgrediu, temporadaCompleta, encerramentoProcessado);
     }
 
     /// <summary>
@@ -350,14 +691,16 @@ public sealed class SeasonLoopOrquestrador
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
         IEventBus eventBus,
-        string contextoId)
+        string contextoId,
+        bool modoDebug)
     {
         PodeSalvar = false;
         _aoIniciarExecucaoDeRodada?.Invoke();
         try
         {
             return _competitionOrquestrador.ExecutarRodadaEAtualizarClassificacao(
-                rodada, classificacaoFase, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+                rodada, classificacaoFase, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId,
+                modoDebug: modoDebug);
         }
         finally
         {
@@ -369,7 +712,9 @@ public sealed class SeasonLoopOrquestrador
         SeasonCalendario calendario,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        EstatisticaAggregator agregadorEstatisticas,
+        bool modoDebug)
     {
         if (calendario.BrasileiraoConcluido)
         {
@@ -377,9 +722,21 @@ public sealed class SeasonLoopOrquestrador
         }
 
         var rodada = calendario.Brasileirao.Rodadas[calendario.BrasileiraoCursor];
-        ExecutarRodadaComGuardaDePodeSalvar(
+        var resultados = ExecutarRodadaComGuardaDePodeSalvar(
             rodada, calendario.ClassificacaoBrasileirao, clubesParticipantes, seasonEngine, eventBus,
-            contextoId: "Brasileirao");
+            contextoId: "Brasileirao", modoDebug: modoDebug);
+
+        // Tarefa 9.1: cada partida encerrada alimenta os recordes de temporada
+        // (maior goleada, sequências, artilheiro parcial) — ver
+        // RegistrarPartidaEncerrada. Snapshot pós-rodada do log acumulado
+        // pelo EstatisticaAggregator (Tarefa 9.4): a publicação é síncrona,
+        // portanto os eventos desta rodada já constam no snapshot.
+        var eventosDaTemporada = agregadorEstatisticas.EventosAcumulados;
+        foreach (var resultado in resultados)
+        {
+            RegistrarPartidaEncerrada(
+                calendario, resultado.Resultado, resultado.Confronto.MandanteId, resultado.Confronto.VisitanteId, eventosDaTemporada);
+        }
 
         calendario.BrasileiraoCursor++;
         return true;
@@ -390,7 +747,9 @@ public sealed class SeasonLoopOrquestrador
         TorneiosParticipantes torneios,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        EstatisticaAggregator agregadorEstatisticas,
+        bool modoDebug)
     {
         if (calendario.CopaDoBrasilConcluida)
         {
@@ -405,16 +764,26 @@ public sealed class SeasonLoopOrquestrador
             var contextoId = $"CopaDoBrasil_fase{calendario.FaseCopaDoBrasilAtualIndice}";
 
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
-                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId,
+                modoDebug: modoDebug);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataCopaDoBrasil(faseAtual.Id);
+
+            // Tarefa 9.4: snapshot pós-rodada do log acumulado (publicação
+            // síncrona) — ver ExecutarProximaRodadaBrasileirao.
+            var eventosDaTemporada = agregadorEstatisticas.EventosAcumulados;
 
             foreach (var resultado in resultados)
             {
                 lista.Add(new ConfrontoMataMata(faseAtual.Id, resultado.Confronto, jogoUnico: true));
+
+                // Tarefa 9.1: partida encerrada da rodada (jogo único de
+                // mata-mata) alimenta os recordes de temporada.
+                RegistrarPartidaEncerrada(
+                    calendario, resultado.Resultado, resultado.Confronto.MandanteId, resultado.Confronto.VisitanteId, eventosDaTemporada);
             }
 
-            ResolverEmpatesDaFase(lista, torneios.ConfigCopaDoBrasil, clubesParticipantes, seasonEngine, eventBus, contextoId);
+            ResolverEmpatesDaFase(calendario, lista, torneios.ConfigCopaDoBrasil, clubesParticipantes, seasonEngine, eventBus, contextoId, agregadorEstatisticas, modoDebug);
 
             calendario.CopaDoBrasilCursor++;
             return true;
@@ -440,16 +809,30 @@ public sealed class SeasonLoopOrquestrador
         TorneiosParticipantes torneios,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        EstatisticaAggregator agregadorEstatisticas,
+        bool modoDebug)
     {
         if (!calendario.LibertadoresGruposResolvidos)
         {
             if (calendario.LibertadoresGruposCursor < calendario.LibertadoresGrupos.Rodadas.Count)
             {
                 var rodada = calendario.LibertadoresGrupos.Rodadas[calendario.LibertadoresGruposCursor];
-                ExecutarRodadaComGuardaDePodeSalvar(
+                var resultados = ExecutarRodadaComGuardaDePodeSalvar(
                     rodada, calendario.ClassificacaoLibertadoresGrupos, clubesParticipantes, seasonEngine, eventBus,
-                    contextoId: "Libertadores_grupos");
+                    contextoId: "Libertadores_grupos", modoDebug: modoDebug);
+
+                // Tarefa 9.4: snapshot pós-rodada do log acumulado (publicação
+                // síncrona) — ver ExecutarProximaRodadaBrasileirao.
+                var eventosDaTemporada = agregadorEstatisticas.EventosAcumulados;
+
+                // Tarefa 9.1: cada partida encerrada da fase de grupos também
+                // alimenta os recordes de temporada.
+                foreach (var resultado in resultados)
+                {
+                    RegistrarPartidaEncerrada(
+                        calendario, resultado.Resultado, resultado.Confronto.MandanteId, resultado.Confronto.VisitanteId, eventosDaTemporada);
+                }
 
                 calendario.LibertadoresGruposCursor++;
                 return true;
@@ -484,16 +867,26 @@ public sealed class SeasonLoopOrquestrador
             var contextoId = $"Libertadores_mataMata_fase{calendario.FaseMataMataLibertadoresAtualIndice}";
 
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
-                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId);
+                rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId,
+                modoDebug: modoDebug);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataLibertadores(faseAtual.Id);
+
+            // Tarefa 9.4: snapshot pós-rodada do log acumulado (publicação
+            // síncrona) — ver ExecutarProximaRodadaBrasileirao.
+            var eventosDaTemporada = agregadorEstatisticas.EventosAcumulados;
 
             foreach (var resultado in resultados)
             {
                 lista.Add(new ConfrontoMataMata(faseAtual.Id, resultado.Confronto, jogoUnico: true));
+
+                // Tarefa 9.1: partida encerrada da rodada de mata-mata também
+                // alimenta os recordes de temporada.
+                RegistrarPartidaEncerrada(
+                    calendario, resultado.Resultado, resultado.Confronto.MandanteId, resultado.Confronto.VisitanteId, eventosDaTemporada);
             }
 
-            ResolverEmpatesDaFase(lista, torneios.ConfigLibertadores, clubesParticipantes, seasonEngine, eventBus, contextoId);
+            ResolverEmpatesDaFase(calendario, lista, torneios.ConfigLibertadores, clubesParticipantes, seasonEngine, eventBus, contextoId, agregadorEstatisticas, modoDebug);
 
             calendario.LibertadoresMataMataCursor++;
             return true;
@@ -599,12 +992,15 @@ public sealed class SeasonLoopOrquestrador
     /// disparo da Match Engine já existente).
     /// </summary>
     private void ResolverEmpatesDaFase(
+        SeasonCalendario calendario,
         IReadOnlyList<ConfrontoMataMata> confrontosFase,
         World.CompetitionConfig config,
         IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
         IRandomEngine seasonEngine,
         IEventBus eventBus,
-        string contextoId)
+        string contextoId,
+        EstatisticaAggregator agregadorEstatisticas,
+        bool modoDebug)
     {
         foreach (var confronto in confrontosFase)
         {
@@ -629,9 +1025,84 @@ public sealed class SeasonLoopOrquestrador
             var request = setupResult.Value;
             var matchRandomEngine = seasonEngine.Derive(chaveDesempate);
 
-            _mataMataOrquestrador.ResolverEmpateAgregado(
-                confronto, config.KnockoutRules, request, clubeA.Formacao, clubeB.Formacao, matchRandomEngine, eventBus);
+            // Tarefa 9.1/9.4: a partida de desempate (prorrogação/pênaltis)
+            // encerrada também é uma partida de temporada e alimenta os
+            // recordes — mesmo fluxo dos jogos normais. Snapshot pós-partida
+            // do log acumulado pelo EstatisticaAggregator (publicação
+            // síncrona) — ver ExecutarProximaRodadaBrasileirao.
+            var resultado = _mataMataOrquestrador.ResolverEmpateAgregado(
+                confronto, config.KnockoutRules, request, clubeA.Formacao, clubeB.Formacao, matchRandomEngine, eventBus,
+                modoDebug: modoDebug);
+            RegistrarPartidaEncerrada(calendario, resultado, request.MandanteId, request.VisitanteId, agregadorEstatisticas.EventosAcumulados);
         }
+    }
+
+    /// <summary>
+    /// Tarefa 9.1: aplica uma partida encerrada aos recordes de temporada
+    /// (<see cref="SeasonCalendario.Records"/> via
+    /// <see cref="SeasonRecords.RegistrarPartida"/> — Sprint 6, sem
+    /// reimplementação da acumulação, RF-08). Os gols por jogador são
+    /// derivados de <see cref="Stats.EstatisticaAggregator.DerivarEstatisticasJogadores"/>
+    /// sobre o log acumulado da temporada filtrado pelo <c>MatchId</c> da
+    /// partida em questão — nunca do log inteiro (L15/ADR-009): os eventos
+    /// das demais partidas (já executadas ou não) permanecem inertes para
+    /// esta chamada. A ordem de processamento do conjunto de partidas pode
+    /// variar sem alterar o resultado final, porque o registro de cada
+    /// partida é puro e independente dos demais.
+    /// </summary>
+    /// <param name="calendario">
+    /// Calendário cujo <see cref="SeasonCalendario.Records"/> é atualizado.
+    /// </param>
+    /// <param name="resultado">
+    /// Resultado publicado pela Match Engine para a partida encerrada — o
+    /// <c>MatchId</c> é obtido dos próprios eventos publicados
+    /// (<see cref="MatchResult.Eventos"/>, todos compartilham o mesmo
+    /// <c>MatchId</c> = <c>matchSeed</c>, ADR-009).
+    /// </param>
+    /// <param name="mandanteId">Clube mandante da partida encerrada.</param>
+    /// <param name="visitanteId">Clube visitante da partida encerrada.</param>
+    /// <param name="eventosDaTemporada">
+    /// Log acumulado da temporada (L15) — snapshot read-only do
+    /// <see cref="Stats.EstatisticaAggregator.EventosAcumulados"/> (Tarefa
+    /// 9.4) — filtrado por <c>MatchId</c> antes da derivação das
+    /// estatísticas.
+    /// </param>
+    private static void RegistrarPartidaEncerrada(
+        SeasonCalendario calendario,
+        MatchResult resultado,
+        ClubeParticipanteId mandanteId,
+        ClubeParticipanteId visitanteId,
+        IReadOnlyList<EventoDePartida> eventosDaTemporada)
+    {
+        // A Match Engine sempre publica ao menos os eventos de abertura e
+        // fechamento (ApitoInicial/ApitoFinal) — todos com o mesmo MatchId.
+        // Correção pós-code-review da Sprint 9 (achado 🟡 #1): guarda
+        // explícita em vez de deixar estourar IndexOutOfRangeException — se
+        // uma variante futura da Match Engine (ou um MatchResult de teste)
+        // publicar eventos vazios, o loop de temporada inteiro não pode
+        // derrubar por uma exceção genérica sem contexto diagnosticável.
+        if (resultado.Eventos.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Não foi possível registrar a partida encerrada nos recordes de temporada (Tarefa 9.1): " +
+                $"o MatchResult entre os clubes {mandanteId.Value} e {visitanteId.Value} não publicou " +
+                "nenhum EventoDePartida (Eventos vazio) — a Match Engine deveria sempre publicar ao menos " +
+                "os eventos de abertura/fechamento (ApitoInicial/ApitoFinal), dos quais o MatchId é obtido.");
+        }
+
+        var matchId = resultado.Eventos[0].MatchId;
+
+        var eventosDaPartida = eventosDaTemporada.Where(e => e.MatchId == matchId).ToList();
+
+        var golsPorJogador = EstatisticaAggregator.DerivarEstatisticasJogadores(eventosDaPartida)
+            .ToDictionary(j => j.Key, j => j.Value.Gols);
+
+        calendario.Records = calendario.Records.RegistrarPartida(
+            mandanteId: mandanteId,
+            visitanteId: visitanteId,
+            golsMandante: resultado.PlacarFinal.Mandante,
+            golsVisitante: resultado.PlacarFinal.Visitante,
+            golsPorJogadorNaPartida: golsPorJogador);
     }
 
     /// <summary>
@@ -709,5 +1180,144 @@ public sealed class SeasonLoopOrquestrador
         }
 
         return clube;
+    }
+
+    // ──────────────────────────────
+    // Tarefa 9.11 — Rejogabilidade (RF-01)
+    // ──────────────────────────────
+
+    /// <summary>
+    /// Inicia e executa uma NOVA temporada completa — Draft → Team Setup →
+    /// Calendário/Rodadas → Encerramento — criando internamente todas as
+    /// instâncias frescas da execução: nova <see cref="Temporada"/> (seed
+    /// informado), novo <see cref="RandomEngine"/> (seed), novo
+    /// <see cref="InProcessEventBus"/> e novos <see cref="ClubeParticipante"/>s
+    /// (CA1). O fluxo em si reaproveita 100% das etapas já existentes
+    /// (<see cref="ExecutarDraft"/>, <see cref="ExecutarTeamSetup"/> headless,
+    /// <see cref="GerarCalendario"/> e <see cref="ExecutarTemporadaCompleta"/>) —
+    /// nenhuma lógica de inicialização de temporada é duplicada.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>CA1 (reutilização sem duplicação):</b> a sequência interna replica
+    /// exatamente o caminho headless da Sprint 8/9 usando os métodos públicos
+    /// já existentes do orquestrador. O Draft é executado integralmente pelo
+    /// <see cref="IDraftOrchestrator"/> (sem <c>usuarioClubeId</c>, IA para
+    /// todos — transita a nova temporada para <see cref="SeasonState.EmAndamento"/>),
+    /// o Team Setup roda com <c>headlessTotal = true</c> e o
+    /// calendário/execução/encerramento são delegados a
+    /// <see cref="GerarCalendario"/> e <see cref="ExecutarTemporadaCompleta"/>.
+    /// </para>
+    /// <para>
+    /// <b>CA2 (nenhum vazamento de estado entre execuções):</b> os
+    /// <see cref="ClubeParticipante"/>s são criados novos a partir de
+    /// <paramref name="clubesBase"/> (o elenco de um participante só pode ser
+    /// preenchido uma vez — <c>ELENCO_ALREADY_FILLED</c> —, portanto instâncias
+    /// da temporada anterior nunca são reutilizadas). Os acumuladores
+    /// (<see cref="Stats.EstatisticaAggregator"/> e <see cref="DebugInspector"/>)
+    /// são criados e assinados ao bus novo nesta chamada (mesmo padrão do
+    /// composition root das Tarefas 9.4/9.7), começando vazios — o log/estado
+    /// da temporada anterior não vaza. Ao final, <see cref="Resumo"/> e
+    /// <see cref="RelatorioDebug"/> do orquestrador são substituídos pelo
+    /// estado da nova temporada.
+    /// </para>
+    /// <para>
+    /// <b>Retorno:</b> um <see cref="NovaTemporada"/> reúne todo o estado
+    /// fresco da execução (temporada, calendário, torneios, participantes,
+    /// engine, bus, acumuladores e o resumo já composto no encerramento).
+    /// </para>
+    /// </remarks>
+    /// <param name="seed">
+    /// Seed informado da nova temporada (também usado como seed do motor
+    /// mestre, ADR-006). Seeds diferentes → temporadas/resultados
+    /// independentes; o mesmo seed reproduz a mesma temporada (RN-30).
+    /// </param>
+    /// <param name="clubesBase">Clubes de base do mundo participantes da nova temporada.</param>
+    /// <param name="formacao">Formação usada por todos os clubes da nova temporada.</param>
+    /// <param name="jogadoresDoMundo">Pool global de jogadores do mundo (insumo do Draft).</param>
+    /// <param name="montarTorneios">
+    /// Costura de nível App que distribui os clubes (já com elenco definido
+    /// pelo Draft) nos três torneios da temporada — mesma responsabilidade
+    /// que já cabe ao chamador do loop (Tarefa 8.5). Nunca reimplementada aqui.
+    /// </param>
+    /// <param name="modoDebug">Repassado a <see cref="ExecutarTemporadaCompleta"/> (RF-28).</param>
+    /// <exception cref="ArgumentNullException">Quando um argumento obrigatório é nulo.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Lançada quando o Draft da nova temporada falha — a nova temporada nunca
+    /// avança silenciosamente para as etapas seguintes (RN-10).
+    /// </exception>
+    public NovaTemporada IniciarNovaTemporada(
+        int seed,
+        IReadOnlyList<Clube> clubesBase,
+        Formacao formacao,
+        IReadOnlyList<Jogador> jogadoresDoMundo,
+        Func<IReadOnlyList<ClubeParticipante>, TorneiosParticipantes> montarTorneios,
+        bool modoDebug = false)
+    {
+        ArgumentNullException.ThrowIfNull(clubesBase);
+        ArgumentNullException.ThrowIfNull(jogadoresDoMundo);
+        ArgumentNullException.ThrowIfNull(montarTorneios);
+
+        // CA2: estado 100% fresco por execução — nova Temporada, novo motor,
+        // novo bus e novos acumuladores (nunca reaproveita a instância da
+        // temporada anterior, nem o conjunto corrente herdado do construtor —
+        // BF9-13: a partir daqui, EventBus/EstatisticaAggregator/InspectorDebug
+        // deste orquestrador passam a refletir esta nova temporada).
+        var temporada = new Temporada((ulong)seed);
+        var seasonEngine = new RandomEngine(seed);
+        var (eventBus, agregadorEstatisticas, inspectorDebug) = CriarConjuntoFresco();
+
+        EventBus = eventBus;
+        EstatisticaAggregator = agregadorEstatisticas;
+        InspectorDebug = inspectorDebug;
+
+        // CA1/CA2: ClubeParticipantes novos por temporada — o elenco de um
+        // participante só é preenchido uma vez (ELENCO_ALREADY_FILLED), então
+        // instâncias da execução anterior nunca são reutilizadas. O Draft
+        // preserva a ordem de entrada.
+        var participantes = clubesBase
+            .Select(clube => new ClubeParticipante(clube, formacao))
+            .ToList();
+
+        var pool = DraftPool.Criar(participantes, jogadoresDoMundo);
+
+        var draftResult = ExecutarDraft(participantes, temporada, pool, seasonEngine);
+        if (draftResult.IsFailure)
+        {
+            throw new InvalidOperationException(
+                $"Falha ao iniciar a nova temporada (seed {seed}): o Draft não foi concluído (RF-01/RF-03): " +
+                $"{draftResult.Error.Message}");
+        }
+
+        var clubesComElenco = draftResult.Value.Clubes;
+
+        ExecutarTeamSetup(clubesComElenco, temporada, headlessTotal: true);
+
+        var torneios = montarTorneios(clubesComElenco);
+        var clubesParticipantes = clubesComElenco.ToDictionary(clube => clube.Id, clube => clube);
+
+        var calendario = GerarCalendario(temporada, torneios, seasonEngine);
+
+        ExecutarTemporadaCompleta(
+            temporada,
+            calendario,
+            torneios,
+            clubesParticipantes,
+            seasonEngine,
+            eventBus,
+            agregadorEstatisticas,
+            inspectorDebug,
+            modoDebug);
+
+        return new NovaTemporada(
+            temporada,
+            calendario,
+            torneios,
+            clubesParticipantes,
+            seasonEngine,
+            eventBus,
+            agregadorEstatisticas,
+            inspectorDebug,
+            ObterResumoDeTemporada(temporada));
     }
 }

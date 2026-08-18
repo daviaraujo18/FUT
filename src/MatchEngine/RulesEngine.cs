@@ -215,7 +215,7 @@ internal sealed class RulesEngine
                 TipoEvento.Penalti,
                 autorId: state.Jogadores[indiceCobrador].Id,
                 alvoId: state.Jogadores[indiceGoleiro].Id,
-                clubeId: null,
+                clubeId: atacanteMandante ? state.MandanteId : state.VisitanteId,
                 matchId: state.MatchId,
                 posX: posX,
                 posY: posY,
@@ -241,7 +241,7 @@ internal sealed class RulesEngine
                     TipoEvento.Gol,
                     autorId: state.Jogadores[indiceCobrador].Id,
                     alvoId: null,
-                    clubeId: null,
+                    clubeId: atacanteMandante ? state.MandanteId : state.VisitanteId,
                     matchId: state.MatchId,
                     posX: posX,
                     posY: posY,
@@ -280,7 +280,7 @@ internal sealed class RulesEngine
             TipoEvento.Falta,
             autorId: defensor.Id,
             alvoId: state.Jogadores[indiceAtacante].Id,
-            clubeId: null,
+            clubeId: isMandante ? state.MandanteId : state.VisitanteId,
             matchId: state.MatchId,
             posX: defensor.X,
             posY: defensor.Y,
@@ -329,7 +329,7 @@ internal sealed class RulesEngine
                 tipo,
                 autorId: defensor.Id,
                 alvoId: null,
-                clubeId: null,
+                clubeId: isMandante ? state.MandanteId : state.VisitanteId,
                 matchId: state.MatchId,
                 posX: defensor.X,
                 posY: defensor.Y,
@@ -382,7 +382,8 @@ internal sealed class RulesEngine
         long timestamp = state.Relogio.TempoDecorridoSegundos * 1000L;
 
         var (tipo, novaBola, novaPosse, eventos) = _setPieceResolver.Resolver(
-            state.Jogadores, state.Bola, state.Relogio, timestamp, _modoDebug, state.MatchId);
+            state.Jogadores, state.Bola, state.Relogio, timestamp, _modoDebug, state.MatchId,
+            state.MandanteId, state.VisitanteId);
 
         if (tipo == SetPieceTipo.Nenhum)
             return null;
@@ -512,7 +513,7 @@ internal sealed class RulesEngine
             TipoEvento.Impedimento,
             autorId: receptor.Id,
             alvoId: null,
-            clubeId: null,
+            clubeId: receptorEMandante ? state.MandanteId : state.VisitanteId,
             matchId: state.MatchId,
             posX: receptor.X,
             posY: receptor.Y,
@@ -604,7 +605,7 @@ internal sealed class RulesEngine
             tipo: TipoEvento.Substituicao,
             autorId: null,
             alvoId: jogadorSaida.Id,
-            clubeId: null,
+            clubeId: timeMandante ? state.MandanteId : state.VisitanteId,
             matchId: state.MatchId,
             posX: jogadorSaida.X,
             posY: jogadorSaida.Y,
@@ -722,7 +723,7 @@ internal sealed class RulesEngine
                 tipo: TipoEvento.Posse,
                 autorId: ultimoToque,
                 alvoId: null,
-                clubeId: null,
+                clubeId: posseCorreta == Possession.Mandante ? state.MandanteId : state.VisitanteId,
                 matchId: state.MatchId,
                 posX: state.Bola.X,
                 posY: state.Bola.Y,

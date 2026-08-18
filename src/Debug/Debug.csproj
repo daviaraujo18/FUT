@@ -9,5 +9,6 @@
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Season\Season.csproj" />
     <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
+    <ProjectReference Include="..\Stats\Stats.csproj" />
   </ItemGroup>
 </Project>

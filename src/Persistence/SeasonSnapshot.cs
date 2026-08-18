@@ -67,7 +67,68 @@ public sealed record SeasonSnapshot(
     IReadOnlyList<EstatisticaJogadorSnapshot> EstatisticasJogadores,
     IReadOnlyList<EstatisticaClubeSnapshot> EstatisticasClubes,
     IReadOnlyList<ConfrontoMataMataSnapshot> ConfrontosMataMata,
-    CalendarioOrquestracaoSnapshot? Orquestracao);
+    CalendarioOrquestracaoSnapshot? Orquestracao,
+    IReadOnlyList<EventoDePartidaSnapshot> EventosAcumulados,
+    SeasonRecordsSnapshot? Records);
+
+/// <summary>
+/// Snapshot de um <c>EventoDePartida</c> do log acumulado de uma temporada
+/// (correção pós-Sprint 9, Bug Finder BF9-12): permite persistir o log
+/// completo até o save para que, após o load, rankings/estatísticas derivadas
+/// (Tarefa 9.2/9.3) e o estado da Match Engine-independente continuem exatos
+/// (RF-25). <b>Nunca referencia a Match Engine (RN-06, ADR-003):</b> o tipo
+/// do evento é representado pelo <see cref="string"/> <c>Tipo</c> (nome do
+/// enum <c>TipoEvento</c> do <c>MatchEngine</c>, reconvertido via
+/// <c>Enum.Parse</c> pelo consumidor) e o metadata é achatado em
+/// <c>Dictionary&lt;string,string&gt;</c> (valores via <c>ToString()</c> —
+/// os consumidores de Stats leem apenas strings, ex.: <c>"jogador_entrada"</c>
+/// e <c>"tipo"=="penalti_disputa"</c>; evita a conversão ambígua de
+/// <c>JsonElement</c> no round-trip).
+/// </summary>
+public sealed record EventoDePartidaSnapshot(
+    long TimestampTick,
+    string Tipo,
+    JogadorId? AutorId,
+    JogadorId? AlvoId,
+    ClubeParticipanteId? ClubeId,
+    ulong MatchId,
+    double PosX,
+    double PosY,
+    string Descricao,
+    IReadOnlyDictionary<string, string>? Metadata);
+
+/// <summary>
+/// Snapshot de <see cref="Stats.SeasonRecords"/> (correção pós-Sprint 9,
+/// Bug Finder BF9-12): persistir os recordes de temporada em andamento
+/// (RF-25) exige capturar não apenas os recordes derivados, mas também os
+/// dicionários internos de acumulação incremental (<c>RegistrarPartida</c>
+/// nunca reprocessa partidas anteriores — RN-09). Os dicionários são
+/// achatados em listas de pares (<see cref="SequenciaClubeSnapshot"/>/
+/// <see cref="GolsJogadorSnapshot"/>), pois o <c>System.Text.Json</c> não
+/// serializa dicionários com chave de identidade fortemente tipada sem
+/// conversores customizados (mesmo critério de aceite da Tarefa 8.7).
+/// </summary>
+public sealed record SeasonRecordsSnapshot(
+    int MaiorGoleadaDiferenca,
+    ClubeParticipanteId? MaiorGoleadaVencedorId,
+    ClubeParticipanteId? MaiorGoleadaPerdedorId,
+    int MaiorGoleadaGolsVencedor,
+    int MaiorGoleadaGolsPerdedor,
+    ClubeParticipanteId? MaiorSequenciaVitoriasClubeId,
+    int MaiorSequenciaVitorias,
+    ClubeParticipanteId? MaiorSequenciaInvencibilidadeClubeId,
+    int MaiorSequenciaInvencibilidade,
+    JogadorId? ArtilheiroParcialId,
+    int ArtilheiroParcialGols,
+    IReadOnlyList<SequenciaClubeSnapshot> SequenciasVitoriasEmAndamento,
+    IReadOnlyList<SequenciaClubeSnapshot> SequenciasInvencibilidadeEmAndamento,
+    IReadOnlyList<GolsJogadorSnapshot> GolsPorJogador);
+
+/// <summary>Par (clube, valor) de uma sequência em andamento de <see cref="SeasonRecords"/>.</summary>
+public sealed record SequenciaClubeSnapshot(ClubeParticipanteId ClubeId, int Valor);
+
+/// <summary>Par (jogador, gols) da acumulação de artilharia de <see cref="SeasonRecords"/>.</summary>
+public sealed record GolsJogadorSnapshot(JogadorId JogadorId, int Gols);
 
 /// <summary>Snapshot dos dados de <see cref="Temporada"/> (RF-23).</summary>
 public sealed record TemporadaSnapshot(

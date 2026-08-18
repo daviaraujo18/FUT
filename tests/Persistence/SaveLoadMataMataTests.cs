@@ -100,6 +100,7 @@ public class SaveLoadMataMataTests
             SeasonSaveService.Salvar(
                 temporada, clubes, new List<Fase> { fase }, new List<ClassificacaoFase>(),
                 EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null,
                 confrontosMataMata: new[] { confrontoMataMata });
 
             var loadResult = SeasonLoadService.Carregar(caminho);
@@ -224,6 +225,7 @@ public class SaveLoadMataMataTests
             SeasonSaveService.Salvar(
                 temporada, clubes, new List<Fase> { semifinalB.FaseSemi }, new List<ClassificacaoFase>(),
                 EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null,
                 confrontosMataMata: semifinalB.ConfrontosSemi);
 
             var loadResult = SeasonLoadService.Carregar(caminho);

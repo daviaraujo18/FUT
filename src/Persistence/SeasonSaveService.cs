@@ -69,6 +69,28 @@ public static class SeasonSaveService
     /// processada. <c>null</c> para chamadores que não usam
     /// <c>SeasonCalendario</c> (mesmo caso de <paramref name="confrontosMataMata"/>).
     /// </param>
+    /// <param name="eventosAcumulados">
+    /// Correção pós-Sprint 9 (Bug Finder BF9-12): log completo de
+    /// <c>EventoDePartida</c> acumulado até o ponto seguro de save, em
+    /// snapshots (ver <see cref="EventoDePartidaSnapshot"/>). Correção
+    /// pós-code-review da Sprint 9 (achado 🟠 — persistência BF9-12
+    /// inalcançável em produção): tornado OBRIGATÓRIO (sem default) para que
+    /// qualquer chamador — inclusive o wiring real de save/load da Sprint 10
+    /// — seja forçado a decidir explicitamente o que persistir aqui, em vez
+    /// de silenciosamente gravar uma lista vazia. Passe
+    /// <see cref="Array.Empty{T}"/> explicitamente quando não houver log a
+    /// persistir (ex.: fixtures de teste isoladas sem
+    /// <c>SeasonLoopOrquestrador</c>).
+    /// </param>
+    /// <param name="records">
+    /// Correção pós-Sprint 9 (Bug Finder BF9-12): estado de
+    /// <see cref="Stats.SeasonRecords"/> (recordes de temporada) persistido
+    /// como valores planos (ver <see cref="SeasonRecordsSnapshot"/>). Mesma
+    /// correção pós-code-review de <paramref name="eventosAcumulados"/>:
+    /// OBRIGATÓRIO (sem default) — passe <c>null</c> explicitamente quando
+    /// não houver recordes ainda (o load reconstruirá
+    /// <c>SeasonRecords.Inicial()</c>).
+    /// </param>
     public static void Salvar(
         Temporada temporada,
         IReadOnlyList<ClubeParticipante> clubes,
@@ -77,10 +99,14 @@ public static class SeasonSaveService
         IReadOnlyDictionary<JogadorId, EstatisticaJogador> estatisticasJogadores,
         IReadOnlyDictionary<ClubeParticipanteId, EstatisticaClube> estatisticasClubes,
         string caminho,
+        IReadOnlyList<EventoDePartidaSnapshot> eventosAcumulados,
+        SeasonRecordsSnapshot? records,
         bool podeSalvar = true,
         IReadOnlyList<ConfrontoMataMata>? confrontosMataMata = null,
         CalendarioOrquestracaoSnapshot? orquestracao = null)
     {
+        ArgumentNullException.ThrowIfNull(eventosAcumulados);
+
         ArgumentNullException.ThrowIfNull(temporada);
         ArgumentNullException.ThrowIfNull(clubes);
         ArgumentNullException.ThrowIfNull(fases);
@@ -104,7 +130,8 @@ public static class SeasonSaveService
 
         var snapshot = MontarSnapshot(
             temporada, clubes, fases, classificacoes, estatisticasJogadores, estatisticasClubes,
-            confrontosMataMata ?? Array.Empty<ConfrontoMataMata>(), orquestracao);
+            confrontosMataMata ?? Array.Empty<ConfrontoMataMata>(), orquestracao,
+            eventosAcumulados, records);
         var json = JsonSerializer.Serialize(snapshot, Options);
 
         var diretorio = Path.GetDirectoryName(caminho);
@@ -152,7 +179,9 @@ public static class SeasonSaveService
         IReadOnlyDictionary<JogadorId, EstatisticaJogador> estatisticasJogadores,
         IReadOnlyDictionary<ClubeParticipanteId, EstatisticaClube> estatisticasClubes,
         IReadOnlyList<ConfrontoMataMata> confrontosMataMata,
-        CalendarioOrquestracaoSnapshot? orquestracao)
+        CalendarioOrquestracaoSnapshot? orquestracao,
+        IReadOnlyList<EventoDePartidaSnapshot> eventosAcumulados,
+        SeasonRecordsSnapshot? records)
     {
         var temporadaSnapshot = new TemporadaSnapshot(
             temporada.Id, temporada.Seed, temporada.Estado, temporada.DataDeCriacao);
@@ -173,7 +202,9 @@ public static class SeasonSaveService
             estatisticasJogadoresSnapshot,
             estatisticasClubesSnapshot,
             confrontosMataMataSnapshot,
-            orquestracao);
+            orquestracao,
+            eventosAcumulados,
+            records);
     }
 
     /// <summary>
@@ -318,4 +349,53 @@ public static class SeasonSaveService
             estatistica.Faltas,
             estatistica.PosseTicksAcumulados,
             estatistica.PosseAproximadaPercentual);
+
+    /// <summary>
+    /// Tarefa 10.2 — mapeia o estado incremental de <see cref="Stats.SeasonRecords"/>
+    /// (recordes de temporada) para <see cref="SeasonRecordsSnapshot"/>, via
+    /// reflexão sobre os dicionários privados de acumulação (mesmo padrão já
+    /// estabelecido em <see cref="ObterPlacar"/>/<see cref="JsonConverters.GuidIdJsonConverterFactory"/>),
+    /// pois <see cref="Stats.SeasonRecords"/> não expõe esses dicionários
+    /// publicamente (RN-09 — acumulação incremental nunca é reprocessada do
+    /// zero a partir do log). Único ponto de mapeamento
+    /// <c>SeasonRecords</c> → <c>SeasonRecordsSnapshot</c> da solution —
+    /// reaproveitado por <c>App.CompositionRoot.Salvar</c> (Tarefa 10.2),
+    /// nunca duplicado por cópia-e-cola.
+    /// </summary>
+    public static SeasonRecordsSnapshot ParaSnapshotDeRecords(SeasonRecords records)
+    {
+        return new SeasonRecordsSnapshot(
+            records.MaiorGoleadaDiferenca,
+            records.MaiorGoleadaVencedorId,
+            records.MaiorGoleadaPerdedorId,
+            records.MaiorGoleadaGolsVencedor,
+            records.MaiorGoleadaGolsPerdedor,
+            records.MaiorSequenciaVitoriasClubeId,
+            records.MaiorSequenciaVitorias,
+            records.MaiorSequenciaInvencibilidadeClubeId,
+            records.MaiorSequenciaInvencibilidade,
+            records.ArtilheiroParcialId,
+            records.ArtilheiroParcialGols,
+            LerSequencias(records, "_sequenciasVitoriasEmAndamento"),
+            LerSequencias(records, "_sequenciasInvencibilidadeEmAndamento"),
+            LerGolsPorJogador(records));
+    }
+
+    private static IReadOnlyList<SequenciaClubeSnapshot> LerSequencias(SeasonRecords records, string nomeCampo)
+    {
+        var dicionario = (IReadOnlyDictionary<ClubeParticipanteId, int>)typeof(SeasonRecords)
+            .GetField(nomeCampo, BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(records)!;
+
+        return dicionario.Select(kv => new SequenciaClubeSnapshot(kv.Key, kv.Value)).ToList();
+    }
+
+    private static IReadOnlyList<GolsJogadorSnapshot> LerGolsPorJogador(SeasonRecords records)
+    {
+        var dicionario = (IReadOnlyDictionary<JogadorId, int>)typeof(SeasonRecords)
+            .GetField("_golsPorJogador", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(records)!;
+
+        return dicionario.Select(kv => new GolsJogadorSnapshot(kv.Key, kv.Value)).ToList();
+    }
 }

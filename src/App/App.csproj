@@ -17,7 +17,5 @@
     <ProjectReference Include="..\Stats\Stats.csproj" />
     <ProjectReference Include="..\Persistence\Persistence.csproj" />
     <ProjectReference Include="..\Debug\Debug.csproj" />
-    <ProjectReference Include="..\Presentation.Text\Presentation.Text.csproj" />
-    <ProjectReference Include="..\Presentation.TwoD\Presentation.TwoD.csproj" />
   </ItemGroup>
 </Project>

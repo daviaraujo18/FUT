@@ -194,7 +194,7 @@ internal sealed class KnockoutRulesHandler
             tipo: TipoEvento.Penalti,
             autorId: cobrador.Id,
             alvoId: goleiro.Id,
-            clubeId: null,
+            clubeId: isMandante ? state.MandanteId : state.VisitanteId,
             matchId: state.MatchId,
             posX: 50,
             posY: 34,
@@ -211,21 +211,32 @@ internal sealed class KnockoutRulesHandler
 
         if (resultado.Gol)
         {
+            // Correção pós-Sprint 9 (Bug Finder, BF9-9): o metadata
+            // ["tipo"]="penalti_disputa" é SEMPRE anexado ao gol da disputa
+            // (mesmo fora do modo debug) — é o que permite ao EstatisticaAggregator
+            // e aos recordes de temporada excluírem esses gols da artilharia/
+            // gols pró (padrão de futebol: disputa de pênaltis não conta como gol
+            // de partida). O cobrador continua sendo metadata de debug (RF-28).
+            var metadataGol = new Dictionary<string, object>
+            {
+                ["tipo"] = "penalti_disputa"
+            };
+            if (modoDebug)
+            {
+                metadataGol["cobrador"] = cobrador.Id.ToString();
+            }
+
             state.EventosTickCorrente.Add(new EventoDePartida(
                 timestampTick: timestamp,
                 tipo: TipoEvento.Gol,
                 autorId: cobrador.Id,
                 alvoId: null,
-                clubeId: null,
+                clubeId: isMandante ? state.MandanteId : state.VisitanteId,
                 matchId: state.MatchId,
                 posX: 50,
                 posY: 34,
                 descricao: $"Gol na disputa de pênaltis! {cobrador.Id} converte.",
-                metadata: modoDebug ? new Dictionary<string, object>
-                {
-                    ["tipo"] = "penalti_disputa",
-                    ["cobrador"] = cobrador.Id.ToString()
-                } : null));
+                metadata: metadataGol));
         }
 
         Publicar(state, eventBus, todosEventos);

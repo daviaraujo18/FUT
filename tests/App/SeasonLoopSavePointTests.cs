@@ -7,6 +7,7 @@ using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Persistence;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 using FutSimulator.World;
 using Xunit;
 
@@ -192,8 +193,15 @@ public class SeasonLoopSavePointTests
 
         Assert.True(loop.PodeSalvar);
 
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
         var execucao = Task.Run(() => loop.ExecutarTemporadaCompleta(
-            temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus()));
+            temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas,
+            new FutSimulator.Debug.DebugInspector()));
 
         // Espera a rodada realmente começar (hook disparado logo após
         // PodeSalvar virar falso) antes de fazer qualquer asserção —
@@ -210,7 +218,9 @@ public class SeasonLoopSavePointTests
             new Dictionary<JogadorId, FutSimulator.Stats.EstatisticaJogador>(),
             new Dictionary<ClubeParticipanteId, FutSimulator.Stats.EstatisticaClube>(),
             Path.Combine(Path.GetTempPath(), $"save_durante_rodada_{Guid.NewGuid():N}.json"),
-            loop.PodeSalvar));
+            eventosAcumulados: Array.Empty<FutSimulator.Persistence.EventoDePartidaSnapshot>(),
+            records: null,
+            podeSalvar: loop.PodeSalvar));
 
         Assert.Contains("rodada", exSave.Message, StringComparison.OrdinalIgnoreCase);
 
@@ -233,7 +243,14 @@ public class SeasonLoopSavePointTests
         var loop = CriarLoop();
 
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         Assert.True(loop.PodeSalvar);
 
@@ -247,7 +264,9 @@ public class SeasonLoopSavePointTests
             new Dictionary<JogadorId, FutSimulator.Stats.EstatisticaJogador>(),
             new Dictionary<ClubeParticipanteId, FutSimulator.Stats.EstatisticaClube>(),
             caminho,
-            loop.PodeSalvar));
+            eventosAcumulados: Array.Empty<FutSimulator.Persistence.EventoDePartidaSnapshot>(),
+            records: null,
+            podeSalvar: loop.PodeSalvar));
 
         Assert.Null(exception);
         Assert.True(File.Exists(caminho));
@@ -277,6 +296,8 @@ public class SeasonLoopSavePointTests
             new Dictionary<JogadorId, FutSimulator.Stats.EstatisticaJogador>(),
             new Dictionary<ClubeParticipanteId, FutSimulator.Stats.EstatisticaClube>(),
             Path.Combine(Path.GetTempPath(), $"save_recusado_{Guid.NewGuid():N}.json"),
+            eventosAcumulados: Array.Empty<FutSimulator.Persistence.EventoDePartidaSnapshot>(),
+            records: null,
             podeSalvar: false));
 
         Assert.Contains("rodada", ex.Message, StringComparison.OrdinalIgnoreCase);

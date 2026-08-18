@@ -4,6 +4,7 @@ using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 using FutSimulator.World;
 using Xunit;
 
@@ -512,7 +513,13 @@ public class SeasonLoopOrquestradorTests
         var seasonEngine = new RandomEngine(4242);
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
 
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         Assert.Equal(SeasonState.Encerrada, temporada.Estado);
         Assert.True(calendario.TemporadaCompleta);
@@ -532,7 +539,11 @@ public class SeasonLoopOrquestradorTests
         var seasonEngine = new RandomEngine(777);
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
 
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         // Todos os confrontos gerados terminaram encerrados exatamente uma vez.
         var confrontosBrasileirao = calendario.Brasileirao.Rodadas.SelectMany(r => r.Confrontos).ToList();
@@ -559,7 +570,12 @@ public class SeasonLoopOrquestradorTests
         var loop = CriarLoop();
         temporada.AvancarParaEmAndamento();
 
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
         Assert.Throws<ArgumentNullException>(() => loop.ExecutarTemporadaCompleta(
-            temporada, null!, torneios, clubesParticipantes, new RandomEngine(1), new InProcessEventBus()));
+            temporada, null!, torneios, clubesParticipantes, new RandomEngine(1), eventBus, agregadorEstatisticas,
+            new FutSimulator.Debug.DebugInspector()));
     }
 }

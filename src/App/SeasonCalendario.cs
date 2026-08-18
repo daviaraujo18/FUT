@@ -84,6 +84,19 @@ public sealed class SeasonCalendario
     /// </summary>
     public ClubeParticipanteId? CampeaoLibertadores { get; internal set; }
 
+    /// <summary>
+    /// Recordes de temporada acumulados partida a partida durante a execução
+    /// do loop (Tarefa 9.1): atualizados por
+    /// <see cref="SeasonLoopOrquestrador.ExecutarTemporadaCompleta"/> via
+    /// <see cref="SeasonRecords.RegistrarPartida"/> — a acumulação incremental
+    /// (maior goleada, sequências, artilheiro parcial) é inteiramente delegada
+    /// à estrutura da Sprint 6, nunca reprocessada do zero (RF-20, RN-09).
+    /// Mesmo padrão de <see cref="CampeaoCopaDoBrasil"/>/
+    /// <see cref="CampeaoLibertadores"/>: somente leitura para consumidores,
+    /// mutável apenas pela orquestração do loop.
+    /// </summary>
+    public SeasonRecords Records { get; internal set; } = SeasonRecords.Inicial();
+
     private readonly Dictionary<FaseId, List<ConfrontoMataMata>> _confrontosMataMataCopaDoBrasil = new();
     private readonly Dictionary<FaseId, List<ConfrontoMataMata>> _confrontosMataMataLibertadores = new();
 
@@ -204,6 +217,13 @@ public sealed class SeasonCalendario
     /// <param name="nomeBrasileirao">Nome da competição do Brasileirão (<c>TorneiosParticipantes.ConfigBrasileirao.Nome</c>).</param>
     /// <param name="nomeCopaDoBrasil">Nome da competição da Copa do Brasil.</param>
     /// <param name="nomeLibertadores">Nome da competição da Libertadores.</param>
+    /// <param name="records">
+    /// Correção pós-Sprint 9 (Bug Finder BF9-12): estado de
+    /// <see cref="SeasonRecords"/> (recordes de temporada) restaurado do save
+    /// (ver <see cref="Stats.SeasonRecords.Restaurar"/>). Quando <c>null</c>
+    /// (padrão — preserva o comportamento das chamadas existentes), o
+    /// calendário recomeça com <see cref="SeasonRecords.Inicial"/>.
+    /// </param>
     public static SeasonCalendario ReconstruirDeSnapshot(
         IReadOnlyList<Fase> fases,
         IReadOnlyList<ClassificacaoFase> classificacoes,
@@ -211,7 +231,8 @@ public sealed class SeasonCalendario
         CalendarioOrquestracaoSnapshot orquestracao,
         string nomeBrasileirao,
         string nomeCopaDoBrasil,
-        string nomeLibertadores)
+        string nomeLibertadores,
+        SeasonRecords? records = null)
     {
         ArgumentNullException.ThrowIfNull(fases);
         ArgumentNullException.ThrowIfNull(classificacoes);
@@ -235,6 +256,7 @@ public sealed class SeasonCalendario
             faseDeGrupos, orquestracao.GruposLibertadores, fasesMataMataLibertadores);
 
         var calendario = new SeasonCalendario(brasileirao, fasesCopaDoBrasil, calendarioLibertadores);
+        calendario.Records = records ?? SeasonRecords.Inicial();
 
         var classificacaoBrasileirao = classificacoes.FirstOrDefault(c => c.FaseId == brasileirao.Id);
         if (classificacaoBrasileirao is not null)

@@ -157,13 +157,18 @@ public class DeterminismoTests
         // Verificação mais forte: eventos idênticos campo a campo, em ordem.
         const ulong matchSeed = 424242UL;
 
-        var (request1, formM1, formV1, random1) = CriarSetupPartida(seed: matchSeed);
-        var (request2, formM2, formV2, random2) = CriarSetupPartida(seed: matchSeed);
+        // A MESMA MatchSetupRequest é reutilizada nas duas execuções: desde
+        // o BF9-5 os eventos carregam ClubeId (identidade do clube), que
+        // deriva da request (ClubeParticipanteId.New()), NÃO da matchSeed —
+        // duas requests distintas com ids aleatórios produzem, por
+        // construção, eventos com ClubeId diferentes, mesmo com a mesma
+        // seed. O determinismo exige a mesma request + mesma seed (RN-30).
+        var (request, formM, formV, _) = CriarSetupPartida(seed: matchSeed);
 
         IMatchEngine engine = new MatchEngineService();
 
-        var result1 = engine.ExecutarPartida(request1, formM1, formV1, random1, new EventBusSpy());
-        var result2 = engine.ExecutarPartida(request2, formM2, formV2, random2, new EventBusSpy());
+        var result1 = engine.ExecutarPartida(request, formM, formV, new RandomEngine(42), new EventBusSpy());
+        var result2 = engine.ExecutarPartida(request, formM, formV, new RandomEngine(42), new EventBusSpy());
 
         Assert.Equal(result1.Eventos.Count, result2.Eventos.Count);
 

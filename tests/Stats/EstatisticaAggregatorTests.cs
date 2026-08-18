@@ -431,4 +431,134 @@ public class EstatisticaAggregatorTests
         Assert.Equal(30_000, estatisticas[clubeA].PosseTicksAcumulados);
         Assert.Equal(40_000, estatisticas[clubeB].PosseTicksAcumulados);
     }
+
+    // -----------------------------------------------------------------
+    // Ordem canônica de agregação (pós-Sprint 9 — família BF9-2)
+    // -----------------------------------------------------------------
+
+    [Fact]
+    public void DerivarEstatisticasClubes_PosseComEmpateDeTimestampEntreClubesDistintos_ReordenacoesProduzemMesmaPosse()
+    {
+        // Correção pós-Sprint 9 (família BF9-2): com o BF9-5 (ClubeId populado
+        // na origem), dois eventos Posse de clubes DIFERENTES no mesmo
+        // TimestampTick tornaram a posse sensível ao desempate do OrderBy
+        // estável (ordem de chegada): inverter/embaralhar o log trocava qual
+        // clube fecha o segmento empatado (ResumoDeTemporadaRN09Tests,
+        // seeds 111/222/333). A ordem canônica (EmOrdemCanonica — desempate
+        // por chave derivada dos DADOS do evento, nunca pela posição de
+        // chegada) garante que qualquer permutação do MESMO log produza a
+        // MESMA posse (RN-09/RN-30).
+        var clubeA = ClubeParticipanteId.New();
+        var clubeB = ClubeParticipanteId.New();
+        var clubeC = ClubeParticipanteId.New();
+
+        // Posse(A)@0; Posse(B)@10s; Posse(C)@10s (MESMO tick de B);
+        // Posse(A)@20s. O delta de 10s→20s pertence ao clube cujo Posse vem
+        // por ÚLTIMO no tick empatado — o desempate canônico fixa essa
+        // escolha de forma determinística, independente da ordem de chegada.
+        var log = new List<EventoDePartida>
+        {
+            CriarEvento(TipoEvento.Posse, 0, clubeId: clubeA, descricao: "Posse: A (inicio).", matchId: 1),
+            CriarEvento(TipoEvento.Posse, 10_000, clubeId: clubeB, descricao: "Posse: B.", matchId: 1),
+            CriarEvento(TipoEvento.Posse, 10_000, clubeId: clubeC, descricao: "Posse: C.", matchId: 1),
+            CriarEvento(TipoEvento.Posse, 20_000, clubeId: clubeA, descricao: "Posse: A (retomada).", matchId: 1),
+        };
+
+        var baseline = ProjetarPosse(EstatisticaAggregator.DerivarEstatisticasClubes(log));
+
+        // Reversão total + embaralhamentos determinísticos via RandomEngine
+        // (RN-30 — nunca System.Random): todas as permutações devem produzir
+        // a MESMA posse do log original.
+        var reordenacoes = new List<List<EventoDePartida>> { Enumerable.Reverse(log).ToList() };
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var embaralhado = log.ToList();
+            new RandomEngine(seed).Shuffle(embaralhado);
+            reordenacoes.Add(embaralhado);
+        }
+
+        foreach (var reordenado in reordenacoes)
+        {
+            Assert.Equal(baseline, ProjetarPosse(EstatisticaAggregator.DerivarEstatisticasClubes(reordenado)));
+        }
+    }
+
+    [Fact]
+    public void DerivarEstatisticasJogadores_SubstituicoesEmCadeiaNaMesmaPartida_ReordenacoesProduzemMesmosMinutos()
+    {
+        // Correção pós-Sprint 9 (família BF9-2): a derivação de jogadores
+        // agora processa o log em ORDEM CANÔNICA (EmOrdemCanonica). O caso
+        // sensível é o jogador com MÚLTIPLAS substituições na mesma partida
+        // (entra como substituto e depois sai): o minuto final é o do ÚLTIMO
+        // evento de substituição na ordem de processamento — que, com a
+        // iteração em ordem de chegada, dependia da ordem do log. Com a ordem
+        // canônica, original e reordenado coincidem.
+        var clube = ClubeParticipanteId.New();
+        var p1 = JogadorId.From("p1");
+        var p2 = JogadorId.From("p2");
+        var p3 = JogadorId.From("p3");
+
+        // Substituição 1 aos 10min: sai p1, entra p2 (p2 passa a estar em
+        // campo, minutosExplicitos[p2]=80). Substituição 2 aos 20min: sai p2,
+        // entra p3 → p2 é reescrito para 20min. Sob ordem de chegada
+        // invertida, o antigo last-write-wins atribuiria 80min a p2 (bug de
+        // ordem); a ordem canônica (cronológica por TimestampTick) fixa 20min.
+        var log = new List<EventoDePartida>
+        {
+            CriarEvento(TipoEvento.Substituicao, 600_000, alvoId: p1,
+                metadata: new Dictionary<string, object> { ["jogador_entrada"] = p2.Value.ToString("D") },
+                clubeId: clube, descricao: "Substituicao: sai p1, entra p2.", matchId: 1),
+            CriarEvento(TipoEvento.Substituicao, 1_200_000, alvoId: p2,
+                metadata: new Dictionary<string, object> { ["jogador_entrada"] = p3.Value.ToString("D") },
+                clubeId: clube, descricao: "Substituicao: sai p2, entra p3.", matchId: 1),
+            CriarEvento(TipoEvento.Gol, 900_000, autorId: p2, clubeId: clube, descricao: "Gol de p2.", matchId: 1),
+        };
+
+        var baseline = ProjetarJogadores(EstatisticaAggregator.DerivarEstatisticasJogadores(log));
+
+        // p1: 10min (sai aos 10min); p2: 20min (última substituição canônica
+        // aos 20min — não 80min do last-write-wins invertido); p3: 70min
+        // (entra aos 20min, joga até o fim).
+        Assert.Equal(10, baseline.Single(t => t.JogadorId == p1).MinutosJogados);
+        Assert.Equal(20, baseline.Single(t => t.JogadorId == p2).MinutosJogados);
+        Assert.Equal(70, baseline.Single(t => t.JogadorId == p3).MinutosJogados);
+
+        // Reversão total + embaralhamentos determinísticos (RN-30): todas as
+        // permutações produzem as MESMAS estatísticas do log original.
+        var reordenacoes = new List<List<EventoDePartida>> { Enumerable.Reverse(log).ToList() };
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var embaralhado = log.ToList();
+            new RandomEngine(seed).Shuffle(embaralhado);
+            reordenacoes.Add(embaralhado);
+        }
+
+        foreach (var reordenado in reordenacoes)
+        {
+            Assert.Equal(baseline, ProjetarJogadores(EstatisticaAggregator.DerivarEstatisticasJogadores(reordenado)));
+        }
+    }
+
+    /// <summary>
+    /// Projeção da posse (ticks + percentual) por clube, ordenada por id,
+    /// para comparação estrutural entre permutações do log (L9).
+    /// </summary>
+    private static IReadOnlyList<(ClubeParticipanteId ClubeId, long PosseTicksAcumulados, double PosseAproximadaPercentual)> ProjetarPosse(
+        IReadOnlyDictionary<ClubeParticipanteId, EstatisticaClube> estatisticas) =>
+        estatisticas
+            .Select(e => (ClubeId: e.Key, PosseTicksAcumulados: e.Value.PosseTicksAcumulados, PosseAproximadaPercentual: e.Value.PosseAproximadaPercentual))
+            .OrderBy(t => t.ClubeId.Value)
+            .ToList();
+
+    /// <summary>
+    /// Projeção dos campos semânticos de <see cref="EstatisticaJogador"/>
+    /// relevantes à ordem canônica (gols e minutos), ordenada por id, para
+    /// comparação estrutural entre permutações do log (L9).
+    /// </summary>
+    private static IReadOnlyList<(JogadorId JogadorId, int Gols, int MinutosJogados)> ProjetarJogadores(
+        IReadOnlyDictionary<JogadorId, EstatisticaJogador> estatisticas) =>
+        estatisticas
+            .Select(e => (JogadorId: e.Key, Gols: e.Value.Gols, MinutosJogados: e.Value.MinutosJogados))
+            .OrderBy(t => t.JogadorId.Value)
+            .ToList();
 }

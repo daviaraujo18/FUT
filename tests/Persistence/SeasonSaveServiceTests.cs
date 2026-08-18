@@ -86,7 +86,8 @@ public class SeasonSaveServiceTests
         {
             SeasonSaveService.Salvar(
                 temporada, clubes, fases, classificacoes,
-                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho);
+                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null);
 
             Assert.True(File.Exists(caminho));
 
@@ -114,7 +115,8 @@ public class SeasonSaveServiceTests
         {
             SeasonSaveService.Salvar(
                 temporada, clubes, fases, classificacoes,
-                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho);
+                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null);
 
             var conteudo = File.ReadAllText(caminho);
             using var documento = JsonDocument.Parse(conteudo);
@@ -142,7 +144,8 @@ public class SeasonSaveServiceTests
         {
             SeasonSaveService.Salvar(
                 temporada, clubes, fases, classificacoes,
-                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho);
+                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null);
 
             var conteudo = File.ReadAllText(caminho);
 
@@ -181,7 +184,8 @@ public class SeasonSaveServiceTests
             var excecao = Assert.Throws<InvalidOperationException>(() =>
                 SeasonSaveService.Salvar(
                     temporada, clubes, new List<Fase> { fase }, classificacoes,
-                    EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho));
+                    EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho,
+                    eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null));
 
             Assert.Contains("andamento", excecao.Message, StringComparison.OrdinalIgnoreCase);
             Assert.False(File.Exists(caminho));
@@ -202,11 +206,11 @@ public class SeasonSaveServiceTests
         var caminho = Path.Combine(Path.GetTempPath(), $"fut_save_{Guid.NewGuid():N}.json");
 
         Assert.Throws<ArgumentNullException>(() =>
-            SeasonSaveService.Salvar(null!, clubes, fases, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho));
+            SeasonSaveService.Salvar(null!, clubes, fases, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho, eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null));
         Assert.Throws<ArgumentNullException>(() =>
-            SeasonSaveService.Salvar(temporada, null!, fases, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho));
+            SeasonSaveService.Salvar(temporada, null!, fases, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho, eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null));
         Assert.Throws<ArgumentNullException>(() =>
-            SeasonSaveService.Salvar(temporada, clubes, null!, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho));
+            SeasonSaveService.Salvar(temporada, clubes, null!, classificacoes, EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho, eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null));
     }
 
     [Fact]
@@ -217,6 +221,7 @@ public class SeasonSaveServiceTests
         Assert.Throws<ArgumentException>(() =>
             SeasonSaveService.Salvar(
                 temporada, clubes, fases, classificacoes,
-                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho: "   "));
+                EstatisticasJogadoresVazias(), EstatisticasClubesVazias(), caminho: "   ",
+                eventosAcumulados: Array.Empty<EventoDePartidaSnapshot>(), records: null));
     }
 }

@@ -5,6 +5,7 @@ using FutSimulator.Core;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.Stats;
 using FutSimulator.World;
 using Xunit;
 using Xunit.Abstractions;
@@ -220,7 +221,13 @@ public class SeasonLoopBenchmarkTests
         var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
 
         // 4) Rodadas de todos os torneios até o encerramento (RF-07).
-        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+        // Tarefa 9.4: agregador da temporada assinado ao bus desde antes do
+        // início do loop (CA1) — o loop reaproveita a acumulação existente.
+        var eventBus = new InProcessEventBus();
+        var agregadorEstatisticas = new EstatisticaAggregator();
+        agregadorEstatisticas.Subscribe(eventBus);
+
+        loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
         sw.Stop();
 
@@ -306,7 +313,14 @@ public class SeasonLoopBenchmarkTests
             var clubesParticipantes = clubesComElenco.ToDictionary(c => c.Id, c => c);
 
             var calendario = loop.GerarCalendario(temporada, torneios, seasonEngine);
-            loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, new InProcessEventBus());
+
+            // Tarefa 9.4: agregador da temporada assinado ao bus desde antes
+            // do início do loop (CA1) — o loop reaproveita a acumulação.
+            var eventBus = new InProcessEventBus();
+            var agregadorEstatisticas = new EstatisticaAggregator();
+            agregadorEstatisticas.Subscribe(eventBus);
+
+            loop.ExecutarTemporadaCompleta(temporada, calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, new FutSimulator.Debug.DebugInspector());
 
             sw.Stop();
 
