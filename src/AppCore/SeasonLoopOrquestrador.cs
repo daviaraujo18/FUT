@@ -553,6 +553,25 @@ public sealed class SeasonLoopOrquestrador
         /// </summary>
         public bool AlgumTorneioProgrediu =>
             BrasileiraoProgrediu || CopaDoBrasilProgrediu || LibertadoresProgrediu;
+
+        /// <summary>
+        /// Correção pós-Bug-Finder (Bug 2, <c>bug_report_iteration_10_bug_finder_v1.md</c>):
+        /// os <see cref="RodadaOrquestrador.ResultadoConfronto"/> (cada um com
+        /// o <c>MatchResult</c> publicado pela Match Engine) de TODAS as
+        /// partidas encerradas neste passo, nos três torneios — antes
+        /// descartados silenciosamente por <see cref="ExecutarProximoPasso"/>
+        /// (só o total agregado em booleanos sobrevivia). Propriedade
+        /// adicional (fora do construtor posicional, para não quebrar nenhum
+        /// dos dois pontos de construção já existentes) que permite ao
+        /// consumidor de produção (<c>SeasonLoopConsole</c>, Tarefa 10.3)
+        /// oferecer <c>NarrativaDePartidaConsole</c> (Tarefa 10.7) sobre uma
+        /// partida real e recém-concluída, sem fabricar nenhum
+        /// <c>MatchResult</c> — nunca vazio quando <see cref="AlgumTorneioProgrediu"/>
+        /// é <c>true</c> e ao menos uma partida (não apenas avanço de fase)
+        /// foi resolvida no passo.
+        /// </summary>
+        public IReadOnlyList<RodadaOrquestrador.ResultadoConfronto> UltimosResultados { get; init; } =
+            Array.Empty<RodadaOrquestrador.ResultadoConfronto>();
     }
 
     /// <summary>
@@ -626,12 +645,18 @@ public sealed class SeasonLoopOrquestrador
 
         GarantirProntoParaProximaEtapa(temporada);
 
+        // Bug 2 (bug_finder v1): lista compartilhada onde os três métodos de
+        // progressão acrescentam (nunca substituem) os ResultadoConfronto de
+        // toda partida encerrada neste passo — pura coleta aditiva, nenhuma
+        // mudança de controle de fluxo/retorno dos três métodos.
+        var resultadosDoPasso = new List<RodadaOrquestrador.ResultadoConfronto>();
+
         bool brasileiraoProgrediu = ExecutarProximaRodadaBrasileirao(
-            calendario, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+            calendario, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug, resultadosDoPasso);
         bool copaDoBrasilProgrediu = ExecutarProximaEtapaCopaDoBrasil(
-            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug, resultadosDoPasso);
         bool libertadoresProgrediu = ExecutarProximaEtapaLibertadores(
-            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug);
+            calendario, torneios, clubesParticipantes, seasonEngine, eventBus, agregadorEstatisticas, modoDebug, resultadosDoPasso);
 
         bool temporadaCompleta = calendario.TemporadaCompleta;
         bool encerramentoProcessado = false;
@@ -669,7 +694,10 @@ public sealed class SeasonLoopOrquestrador
         }
 
         return new ResultadoPassoExecucao(
-            brasileiraoProgrediu, copaDoBrasilProgrediu, libertadoresProgrediu, temporadaCompleta, encerramentoProcessado);
+            brasileiraoProgrediu, copaDoBrasilProgrediu, libertadoresProgrediu, temporadaCompleta, encerramentoProcessado)
+        {
+            UltimosResultados = resultadosDoPasso,
+        };
     }
 
     /// <summary>
@@ -714,7 +742,8 @@ public sealed class SeasonLoopOrquestrador
         IRandomEngine seasonEngine,
         IEventBus eventBus,
         EstatisticaAggregator agregadorEstatisticas,
-        bool modoDebug)
+        bool modoDebug,
+        List<RodadaOrquestrador.ResultadoConfronto> resultadosColetados)
     {
         if (calendario.BrasileiraoConcluido)
         {
@@ -725,6 +754,7 @@ public sealed class SeasonLoopOrquestrador
         var resultados = ExecutarRodadaComGuardaDePodeSalvar(
             rodada, calendario.ClassificacaoBrasileirao, clubesParticipantes, seasonEngine, eventBus,
             contextoId: "Brasileirao", modoDebug: modoDebug);
+        resultadosColetados.AddRange(resultados);
 
         // Tarefa 9.1: cada partida encerrada alimenta os recordes de temporada
         // (maior goleada, sequências, artilheiro parcial) — ver
@@ -749,7 +779,8 @@ public sealed class SeasonLoopOrquestrador
         IRandomEngine seasonEngine,
         IEventBus eventBus,
         EstatisticaAggregator agregadorEstatisticas,
-        bool modoDebug)
+        bool modoDebug,
+        List<RodadaOrquestrador.ResultadoConfronto> resultadosColetados)
     {
         if (calendario.CopaDoBrasilConcluida)
         {
@@ -766,6 +797,7 @@ public sealed class SeasonLoopOrquestrador
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
                 rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId,
                 modoDebug: modoDebug);
+            resultadosColetados.AddRange(resultados);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataCopaDoBrasil(faseAtual.Id);
 
@@ -811,7 +843,8 @@ public sealed class SeasonLoopOrquestrador
         IRandomEngine seasonEngine,
         IEventBus eventBus,
         EstatisticaAggregator agregadorEstatisticas,
-        bool modoDebug)
+        bool modoDebug,
+        List<RodadaOrquestrador.ResultadoConfronto> resultadosColetados)
     {
         if (!calendario.LibertadoresGruposResolvidos)
         {
@@ -821,6 +854,7 @@ public sealed class SeasonLoopOrquestrador
                 var resultados = ExecutarRodadaComGuardaDePodeSalvar(
                     rodada, calendario.ClassificacaoLibertadoresGrupos, clubesParticipantes, seasonEngine, eventBus,
                     contextoId: "Libertadores_grupos", modoDebug: modoDebug);
+                resultadosColetados.AddRange(resultados);
 
                 // Tarefa 9.4: snapshot pós-rodada do log acumulado (publicação
                 // síncrona) — ver ExecutarProximaRodadaBrasileirao.
@@ -869,6 +903,7 @@ public sealed class SeasonLoopOrquestrador
             var resultados = ExecutarRodadaComGuardaDePodeSalvar(
                 rodada, classificacaoFase: null, clubesParticipantes, seasonEngine, eventBus, contextoId: contextoId,
                 modoDebug: modoDebug);
+            resultadosColetados.AddRange(resultados);
 
             var lista = calendario.ObterOuCriarConfrontosMataMataLibertadores(faseAtual.Id);
 

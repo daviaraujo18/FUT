@@ -3,6 +3,7 @@ using FutSimulator.Debug;
 using FutSimulator.Draft;
 using FutSimulator.MatchEngine;
 using FutSimulator.Season;
+using FutSimulator.World;
 
 namespace FutSimulator.Presentation.Text;
 
@@ -52,12 +53,14 @@ public sealed class SeasonLoopConsole
     private readonly TextWriter _saida;
     private readonly IUserInputStub _userInput;
     private readonly string _caminhoDeSave;
+    private readonly IEscalacaoValidator _escalacaoValidator;
 
     public SeasonLoopConsole(TextWriter saida, IUserInputStub userInput, string caminhoDeSave)
     {
         _saida = saida ?? throw new ArgumentNullException(nameof(saida));
         _userInput = userInput ?? throw new ArgumentNullException(nameof(userInput));
         _caminhoDeSave = caminhoDeSave ?? throw new ArgumentNullException(nameof(caminhoDeSave));
+        _escalacaoValidator = new EscalacaoValidator();
     }
 
     /// <summary>
@@ -74,7 +77,8 @@ public sealed class SeasonLoopConsole
         Temporada temporada,
         SeasonCalendario calendario,
         TorneiosParticipantes torneios,
-        IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes)
+        IReadOnlyDictionary<ClubeParticipanteId, ClubeParticipante> clubesParticipantes,
+        ClubeParticipanteId? usuarioClubeId = null)
     {
         ArgumentNullException.ThrowIfNull(appHost);
         ArgumentNullException.ThrowIfNull(temporada);
@@ -108,7 +112,74 @@ public sealed class SeasonLoopConsole
 
             ExibirResumoDaRodada(passo, appHost.EstatisticaAggregator.EventosAcumulados, totalEventosAntes);
 
-            var comando = ObterComandoDoUsuario();
+            // Tarefa 10.8/10.9: "ver classificacao" e "configurar equipe"
+            // reexibem o menu sem progredir a temporada — o laco so avanca
+            // para o proximo ExecutarProximoPasso quando o usuario escolhe
+            // Continuar/SalvarEContinuar, ou encerra quando escolhe uma das
+            // opcoes de saida.
+            ComandoMenuLoop comando;
+            do
+            {
+                comando = ObterComandoDoUsuario(usuarioClubeId);
+
+                if (comando == ComandoMenuLoop.VerClassificacao)
+                {
+                    var configBrasileirao = appHost.WorldData.CompetitionConfigs
+                        .Single(c => c.Formato == World.FormatoCompeticao.PontosCorridos);
+                    ClassificacaoConsole.Exibir(calendario, configBrasileirao, clubesParticipantes, _saida);
+                }
+                else if (comando == ComandoMenuLoop.ConfigurarEquipe && usuarioClubeId.HasValue)
+                {
+                    var clubeDoUsuario = clubesParticipantes[usuarioClubeId.Value];
+                    TeamSetupConsole.Executar(clubeDoUsuario, _escalacaoValidator, _userInput, _saida);
+                }
+                else if (comando == ComandoMenuLoop.VerArtilharia)
+                {
+                    ArtilhariaConsole.Exibir(appHost.EstatisticaAggregator.EventosAcumulados, _saida);
+                }
+                else if (comando == ComandoMenuLoop.VerNarrativaDePartida)
+                {
+                    // Bug 2 (bug_finder v1): oferece a narrativa (Tarefa 10.7)
+                    // de uma das partidas de fato encerradas neste passo —
+                    // nunca um MatchResult fabricado (RN-06). Quando o passo
+                    // não encerrou nenhuma partida (ex.: avanço de fase de
+                    // mata-mata sem jogo), apenas informa e reexibe o menu.
+                    if (passo.UltimosResultados.Count == 0)
+                    {
+                        _saida.WriteLine("Nenhuma partida foi concluida neste passo.");
+                    }
+                    else
+                    {
+                        _saida.WriteLine("Escolha a partida para acompanhar a narrativa:");
+                        for (int i = 0; i < passo.UltimosResultados.Count; i++)
+                        {
+                            var confronto = passo.UltimosResultados[i].Confronto;
+                            _saida.WriteLine($"[{i}] {confronto.MandanteId.Value} x {confronto.VisitanteId.Value}");
+                        }
+
+                        var idxPartida = _userInput.EscolherIndice(0, passo.UltimosResultados.Count);
+                        var modoSemRenderizacao = NarrativaDePartidaConsole.PerguntarModoSemRenderizacao(_userInput, _saida);
+                        NarrativaDePartidaConsole.Exibir(passo.UltimosResultados[idxPartida].Resultado, _saida, modoSemRenderizacao);
+                    }
+                }
+                else if (comando == ComandoMenuLoop.RegistrarComandoDePartida
+                    && usuarioClubeId.HasValue
+                    && clubesParticipantes[usuarioClubeId.Value].Escalacao is { } escalacaoAtual)
+                {
+                    // Bug 2 (bug_finder v1): captura de comando de partida
+                    // (Tarefa 10.14) — apenas valida e registra a intenção
+                    // (nunca aplica a nenhuma partida em execução, RN-06,
+                    // mesma decisão de escopo já documentada em
+                    // ComandoDePartidaConsole).
+                    ComandoDePartidaConsole.OferecerCapturaDeComando(escalacaoAtual, _userInput, _saida);
+                }
+            }
+            while (comando == ComandoMenuLoop.VerClassificacao
+                || comando == ComandoMenuLoop.ConfigurarEquipe
+                || comando == ComandoMenuLoop.VerArtilharia
+                || comando == ComandoMenuLoop.VerNarrativaDePartida
+                || comando == ComandoMenuLoop.RegistrarComandoDePartida);
+
             switch (comando)
             {
                 case ComandoMenuLoop.SairSemSalvar:
@@ -161,11 +232,33 @@ public sealed class SeasonLoopConsole
         _saida.WriteLine($"Campeao Libertadores: {(resumo.CampeaoLibertadores.HasValue ? resumo.CampeaoLibertadores.Value.Value.ToString() : "N/A")}");
     }
 
-    private ComandoMenuLoop ObterComandoDoUsuario()
+    private ComandoMenuLoop ObterComandoDoUsuario(ClubeParticipanteId? usuarioClubeId)
     {
-        _saida.WriteLine("Escolha uma opcao: [0] Continuar  [1] Salvar e continuar  [2] Salvar e sair  [3] Sair sem salvar");
-        int indice = _userInput.EscolherIndice(0, 4);
-        return (ComandoMenuLoop)indice;
+        // Tarefa 10.9: "[5] Configurar equipe" só é ofertado quando o
+        // clube do usuário é conhecido (RF-14, ajustável "a qualquer
+        // momento do laço interativo"). Tarefa 10.10: "Ver artilharia" é
+        // sempre ofertado, independente de usuarioClubeId, e acionável a
+        // qualquer momento do laço (inclusive antes do fim da temporada).
+        if (usuarioClubeId.HasValue)
+        {
+            _saida.WriteLine(
+                "Escolha uma opcao: [0] Continuar  [1] Salvar e continuar  [2] Salvar e sair  " +
+                "[3] Sair sem salvar  [4] Ver classificacao  [5] Configurar equipe  [6] Ver artilharia  " +
+                "[7] Ver narrativa de partida  [8] Registrar comando de partida");
+            int indiceComEquipe = _userInput.EscolherIndice(0, 9);
+            return (ComandoMenuLoop)indiceComEquipe;
+        }
+
+        _saida.WriteLine(
+            "Escolha uma opcao: [0] Continuar  [1] Salvar e continuar  [2] Salvar e sair  " +
+            "[3] Sair sem salvar  [4] Ver classificacao  [5] Ver artilharia  [6] Ver narrativa de partida");
+        int indice = _userInput.EscolherIndice(0, 7);
+        return indice switch
+        {
+            5 => ComandoMenuLoop.VerArtilharia,
+            6 => ComandoMenuLoop.VerNarrativaDePartida,
+            _ => (ComandoMenuLoop)indice,
+        };
     }
 }
 
@@ -179,7 +272,24 @@ public enum ComandoMenuLoop
     Continuar = 0,
     SalvarEContinuar = 1,
     SalvarESair = 2,
-    SairSemSalvar = 3
+    SairSemSalvar = 3,
+    VerClassificacao = 4,
+    ConfigurarEquipe = 5,
+    VerArtilharia = 6,
+
+    /// <summary>
+    /// Bug 2 (bug_finder v1) — acompanhar a narrativa (Tarefa 10.7) de uma
+    /// partida de fato encerrada no passo corrente.
+    /// </summary>
+    VerNarrativaDePartida = 7,
+
+    /// <summary>
+    /// Bug 2 (bug_finder v1) — capturar um comando de partida (substituição/
+    /// ajuste tático, Tarefa 10.14) contra a escalação vigente do clube do
+    /// usuário. Só ofertado quando <c>usuarioClubeId</c> é conhecido (mesma
+    /// guarda de <see cref="ConfigurarEquipe"/>).
+    /// </summary>
+    RegistrarComandoDePartida = 8
 }
 
 /// <summary>

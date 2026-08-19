@@ -62,9 +62,9 @@ gantt
 | 6 | Match Engine Integracao (EventBus + Stats + Debug + determinismo) | Epico 4 | Concluída | `iteration_6.md` |
 | 7 | Competition System (calendario + Classificacao + KnockoutRules) | Epico 5 | Concluída | `iteration_7.md` |
 | 8 | Full Season Loop + Persistence (save/load + end-to-end headless) | Epico 6 | Concluída | `iteration_8.md` |
-| 9 | Estatisticas Finais + Encerramento de Temporada | Epico 6 | Planejada | `iteration_9.md` |
-| 10 | Presentation.Text (modo texto + input do usuario) | Epico 7 | Planejada | `iteration_10.md` |
-| 11 | Presentation.TwoD (MonoGame — ADR-002) | Epico 7 | Planejada | `iteration_11.md` |
+| 9 | Estatisticas Finais + Encerramento de Temporada | Epico 6 | Concluída | `iteration_9.md` |
+| 10 | Presentation.Text (modo texto + input do usuario) | Epico 7 | Concluída (escopo reduzido — Opção B, ver secção da Sprint 10) | `iteration_10.md` |
+| 11 | Presentation.TwoD (MonoGame — ADR-002) | Epico 7 | Planejada (herda débito de interatividade real-time da Sprint 10) | `iteration_11.md` |
 
 ---
 
@@ -316,25 +316,31 @@ gantt
 
 ### Sprint 10 — Presentation.Text: Modo Texto + Input do Usuario
 
+> **Concluída em 2026-08-19** (15/15 tarefas, `dotnet test` 1319/1319 verdes). **Escopo real entregue divergiu do texto original abaixo** — decisão de escopo "Opção B", confirmada pelo coordenador e registrada em `docs/progress/iteration_10.md` (topo do documento) e propagada aqui pelo CTO (2026-08-19): ver nota de escopo logo após o Goal.
+
 - **Goal**: Partida assistida em modo texto jogavel ponta-a-ponta; usuario pode interagir com substituicoes e ajustes taticos; loop de temporada completo jogavel via console.
+- **Nota de escopo (CTO, 2026-08-19):** "usuario pode interagir com substituicoes e ajustes taticos" **nao foi cumprido literalmente nesta sprint**. `IMatchCommand`/`SubstituicaoCommand`/`AjusteTaticoCommand` foram entregues como contrato estrutural validavel (Tarefas 10.13/10.14), mas sem nenhum mecanismo de pausa/injecao tick-a-tick dentro da execucao da Match Engine — toda partida roda do inicio ao fim antes de qualquer exibicao (modo espectador puro). Construir esse mecanismo e uma extensao arquitetural real da Match Engine (fechada e estavel desde a Sprint 6), nao um "consumidor a mais". O restante do Goal ("loop de temporada completo jogavel via console") **foi cumprido integralmente**, incluindo o maior debito arquitetural do projeto (Tarefa 8.12 — pausa/retomada real do loop + save/load fiado em producao, fechado nas Tarefas 10.1-10.4). Debito de interatividade em tempo real formalmente herdado pela Sprint 11 (ver nota de escopo abaixo).
 - **Escopo macro**:
-  - `Presentation.Text` (console/terminal): assinante read-only do EventBus; renderizacao narrativa de eventos de partida em texto.
-  - Telas de fluxo: selecao de clube, escolha de formacao, tela de Draft (usuario escolhe 1 de 5), Team Setup (Escalacao + TeamIdentity), Classificacao, Artilharia, resumo de rodada.
-  - Captura de input do usuario durante partida: substituicoes e ajustes taticos via `IMatchCommand` (nunca escrita direta no MatchState — RN-06, RN-26).
-  - Velocidades de reproducao: 1x / 2x / 4x / 8x em modo texto (RF-16, NFR-03).
-  - Opcao de simular partida sem renderizacao (RF-16).
-  - Testes: substituicao feita pelo usuario reflete corretamente no proximo tick valido; Presentation nunca referencia MatchState internamente.
+  - `Presentation.Text` (console/terminal): assinante read-only do EventBus; renderizacao narrativa de eventos de partida em texto. **Entregue.**
+  - Telas de fluxo: selecao de clube, escolha de formacao, tela de Draft (usuario escolhe 1 de 5), Team Setup (Escalacao + TeamIdentity), Classificacao, Artilharia, resumo de rodada. **Entregue** (Tarefas 10.6-10.11).
+  - Captura de input do usuario durante partida: substituicoes e ajustes taticos via `IMatchCommand` (nunca escrita direta no MatchState — RN-06, RN-26). **Entregue apenas como contrato estrutural + captura de intencao via console (Tarefas 10.13/10.14); nenhum efeito real na partida em execucao nesta sprint — ver nota de escopo acima.**
+  - Velocidades de reproducao: 1x / 2x / 4x / 8x em modo texto (RF-16, NFR-03). **Entregue** — puramente sobre o log ja produzido pela Match Engine (Tarefa 10.12).
+  - Opcao de simular partida sem renderizacao (RF-16). **Entregue** (Tarefa 10.7).
+  - Testes: substituicao feita pelo usuario reflete corretamente no proximo tick valido; Presentation nunca referencia MatchState internamente. **Parcialmente entregue**: encapsulamento (Presentation nunca referencia MatchState) confirmado por teste de reflexao; "substituicao reflete no proximo tick valido" nao aplicavel nesta sprint (nenhum tick real acessivel a partir de Presentation ainda) — fica para a Sprint 11.
+  - **Alem do escopo original, nao previsto neste plano:** fiacao real de save/load em producao (`CompositionRoot`/`Program.cs`) e primeiro ponto real de pausa/retomada do loop de temporada entre rodadas — fechamento do maior debito arquitetural do projeto, herdado da Tarefa 8.12 (Sprint 8). Ver `docs/progress/_context.md` para o registro completo.
 - **Dependencias**: Sprint 9 (temporada completa + estatisticas prontas); Sprint 6 (EventBus integrado).
 - **Estimativa**: 2 semanas.
-- **RFs cobertos**: RF-11, RF-14, RF-16, RF-17.
+- **RFs cobertos**: RF-11, RF-14, RF-16, RF-17 (RF-17 apenas estrutural — ver nota de escopo).
 - **RNs cobertos**: RN-06, RN-26.
 - **NFRs cobertos**: NFR-03, NFR-06, NFR-07.
+- **Criterio de saida (Sprint 10) — reavaliado pelo CTO em 2026-08-19**: Partida assistida em modo texto jogavel ponta-a-ponta (**cumprido**, modo espectador); loop de temporada completo jogavel via console incluindo pausa/save/retomada real (**cumprido**); substituicoes e ajustes taticos funcionais (**nao cumprido — apenas contrato estrutural + captura de intencao; efeito real e escopo obrigatorio da Sprint 11**); velocidades de reproducao implementadas (**cumprido**).
 
 ---
 
 ### Sprint 11 — Presentation.TwoD: Visualizacao Grafica 2D
 
 > **ADR-002 resolvido em 2026-07-30.** Motor escolhido: MonoGame.
+> **Nota de escopo herdada da Sprint 10 (CTO, 2026-08-19):** a Sprint 11 herda, como escopo de entrada obrigatorio, o debito formalmente registrado no fechamento da Sprint 10 (`iteration_10.md`, secao "Debitos Tecnicos") — o mecanismo de pausa/injecao tick-a-tick da Match Engine (ponto real de pausa/retomada durante a simulacao de uma partida, nao apenas entre partidas) e o wiring real de `IMatchCommand` (`SubstituicaoCommand`/`AjusteTaticoCommand`, ja definidos e testados como contrato estrutural nas Tarefas 10.13/10.14) ao estado da partida em execucao. Este e o mesmo mecanismo que a visualizacao 2D assistida (abaixo) ja precisaria construir — a decisao de escopo da Sprint 10 (Opcao B) foi deliberada exatamente para evitar construir essa extensao duas vezes.
 
 - **Goal**: Partida assistida com visualizacao grafica 2D (campo top-down, jogadores, bola, placar, eventos) rodando com a mesma Match Engine headless.
 - **Escopo macro**:
@@ -342,9 +348,10 @@ gantt
   - Posicoes dos jogadores derivadas de `EventoDePartida` (nunca do MatchState interno).
   - Velocidades 1x / 2x / 4x / 8x (RF-16, NFR-03).
   - Match Engine permanece 100% headless — nenhuma dependencia de motor grafico dentro do projeto `MatchEngine`.
-- **Dependencias**: Sprint 10 (Presentation.Text como referencia de contrato de apresentacao).
+  - **Herdado da Sprint 10 (débito formal, não opcional):** mecanismo de pausa/injeção tick-a-tick da Match Engine + wiring real de `IMatchCommand` (substituição/ajuste tático com efeito real na partida em execução) — reaproveitando integralmente o contrato já validado nas Tarefas 10.13/10.14, sem reimplementação.
+- **Dependencias**: Sprint 10 (Presentation.Text como referencia de contrato de apresentacao; `IMatchCommand` estrutural pronto para wiring real).
 - **Estimativa**: 2 semanas.
-- **RFs cobertos**: RF-16 (modo 2D), RF-17.
+- **RFs cobertos**: RF-16 (modo 2D), RF-17 (agora com wiring real — ver nota de escopo herdada).
 - **NFRs cobertos**: NFR-03, NFR-06, NFR-07.
 
 ---

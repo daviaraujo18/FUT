@@ -10,6 +10,11 @@
     <ProjectReference Include="..\Draft\Draft.csproj" />
     <ProjectReference Include="..\Debug\Debug.csproj" />
     <ProjectReference Include="..\Persistence\Persistence.csproj" />
-    <ProjectReference Include="..\App\App.csproj" />
+    <!-- Bug 1: referenciava App.csproj (que agora referencia Presentation.Text
+         para montar o executavel real) — trocado para AppCore.csproj, que
+         contem exclusivamente AppHost/SeasonLoopOrquestrador/CompositionRoot
+         (o unico consumo real de App feito por este projeto), quebrando o
+         ciclo de projeto. -->
+    <ProjectReference Include="..\AppCore\AppCore.csproj" />
   </ItemGroup>
 </Project>

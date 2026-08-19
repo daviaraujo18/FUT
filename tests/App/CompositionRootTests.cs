@@ -111,21 +111,36 @@ public class CompositionRootTests
     }
 
     /// <summary>
-    /// Verifica o <c>App.csproj</c> em si (não o assembly compilado): módulos
-    /// que <c>CompositionRoot</c> não instancia diretamente (ex.: <c>Draft</c>,
-    /// consumido só a partir da Tarefa 8.2) são referenciados no
-    /// <c>ProjectReference</c> mas o compilador não emite referência de
+    /// Verifica o <c>AppCore.csproj</c> em si (não o assembly compilado):
+    /// módulos que <c>CompositionRoot</c> não instancia diretamente (ex.:
+    /// <c>Draft</c>, consumido só a partir da Tarefa 8.2) são referenciados
+    /// no <c>ProjectReference</c> mas o compilador não emite referência de
     /// assembly para eles quando nenhum tipo é usado — por isso a checagem
     /// precisa ser textual no `.csproj`, não via <c>GetReferencedAssemblies</c>.
     /// </summary>
+    /// <remarks>
+    /// Correção pós-Bug-Finder (Bug 1, <c>bug_report_iteration_10_bug_finder_v1.md</c>):
+    /// este teste checava <c>App.csproj</c>, que referenciava todos os
+    /// módulos de domínio diretamente. Para resolver o ciclo de projeto
+    /// App → Presentation.Text → App (Presentation.Text só referenciava App
+    /// por causa de <see cref="AppHost"/>/<see cref="SeasonLoopOrquestrador"/>/
+    /// <see cref="CompositionRoot"/>), esses tipos — e, com eles, as
+    /// referências diretas a Core/DataLoader/World/Season/Draft/MatchEngine/
+    /// CompetitionSystem/Stats/Persistence/Debug — foram extraídos para um
+    /// novo projeto, <c>AppCore.csproj</c> (mesmo namespace
+    /// <c>FutSimulator.App</c> preservado). <c>App.csproj</c> passou a
+    /// referenciar apenas <c>AppCore.csproj</c> e
+    /// <c>Presentation.Text.csproj</c> — os módulos de domínio chegam a ele
+    /// transitivamente via <c>AppCore</c>, nunca mais diretamente.
+    /// </remarks>
     [Fact]
-    public void AppCsproj_ReferenciaTodosOsModulosDeDominioNecessariosViaProjectReference()
+    public void AppCoreCsproj_ReferenciaTodosOsModulosDeDominioNecessariosViaProjectReference()
     {
-        var appCsprojPath = Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "src", "App", "App.csproj");
-        Assert.True(File.Exists(appCsprojPath), $"App.csproj não encontrado em '{appCsprojPath}'.");
+        var appCoreCsprojPath = Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "src", "AppCore", "AppCore.csproj");
+        Assert.True(File.Exists(appCoreCsprojPath), $"AppCore.csproj não encontrado em '{appCoreCsprojPath}'.");
 
-        var conteudo = File.ReadAllText(appCsprojPath);
+        var conteudo = File.ReadAllText(appCoreCsprojPath);
 
         string[] modulosEsperados =
         {
@@ -136,6 +151,37 @@ public class CompositionRootTests
         foreach (var modulo in modulosEsperados)
         {
             Assert.Contains($"{modulo}.csproj", conteudo);
+        }
+    }
+
+    /// <summary>
+    /// Correção pós-Bug-Finder (Bug 1): <c>App.csproj</c> (o único projeto
+    /// <c>Exe</c> da solution) não referencia mais nenhum módulo de domínio
+    /// diretamente — apenas <c>AppCore.csproj</c> (fiação real) e
+    /// <c>Presentation.Text.csproj</c> (telas), quebrando o ciclo que antes
+    /// impedia <c>Program.Main</c> de acionar o fluxo real.
+    /// </summary>
+    [Fact]
+    public void AppCsproj_ReferenciaApenasAppCoreEPresentationText()
+    {
+        var appCsprojPath = Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "src", "App", "App.csproj");
+        Assert.True(File.Exists(appCsprojPath), $"App.csproj não encontrado em '{appCsprojPath}'.");
+
+        var conteudo = File.ReadAllText(appCsprojPath);
+
+        Assert.Contains("AppCore.csproj", conteudo);
+        Assert.Contains("Presentation.Text.csproj", conteudo);
+
+        string[] modulosQueNaoDevemMaisSerDiretos =
+        {
+            "Core.csproj", "DataLoader.csproj", "World.csproj", "Season.csproj", "Draft.csproj",
+            "MatchEngine.csproj", "CompetitionSystem.csproj", "Stats.csproj", "Persistence.csproj", "Debug.csproj",
+        };
+
+        foreach (var modulo in modulosQueNaoDevemMaisSerDiretos)
+        {
+            Assert.DoesNotContain(modulo, conteudo);
         }
     }
 }

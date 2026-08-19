@@ -7,15 +7,18 @@
     <RootNamespace>FutSimulator.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Core\Core.csproj" />
-    <ProjectReference Include="..\World\World.csproj" />
-    <ProjectReference Include="..\DataLoader\DataLoader.csproj" />
-    <ProjectReference Include="..\Season\Season.csproj" />
-    <ProjectReference Include="..\Draft\Draft.csproj" />
-    <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
-    <ProjectReference Include="..\CompetitionSystem\CompetitionSystem.csproj" />
-    <ProjectReference Include="..\Stats\Stats.csproj" />
-    <ProjectReference Include="..\Persistence\Persistence.csproj" />
-    <ProjectReference Include="..\Debug\Debug.csproj" />
+    <!--
+      Bug 1 (bug_report_iteration_10_bug_finder_v1.md): App.csproj deixou de
+      referenciar diretamente Core/World/DataLoader/Season/Draft/MatchEngine/
+      CompetitionSystem/Stats/Persistence/Debug — toda a fiação real
+      (CompositionRoot/AppHost/SeasonLoopOrquestrador) foi extraída para
+      AppCore.csproj, que Presentation.Text.csproj também referencia. Isso
+      resolve o ciclo App -> Presentation.Text -> App (Presentation.Text
+      referenciava App só por causa de AppHost/SeasonLoopOrquestrador/
+      CompositionRoot). Program.cs usa FutSimulator.DataLoader.WorldDataPaths
+      apenas por conveniência de tipo — chega transitivamente via AppCore.
+    -->
+    <ProjectReference Include="..\AppCore\AppCore.csproj" />
+    <ProjectReference Include="..\Presentation.Text\Presentation.Text.csproj" />
   </ItemGroup>
 </Project>
