@@ -1,0 +1,202 @@
+[
+  {
+    "id": "e000",
+    "nome": "Estadio 0",
+    "cidade": "Cidade 0",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e001",
+    "nome": "Estadio 1",
+    "cidade": "Cidade 1",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e002",
+    "nome": "Estadio 2",
+    "cidade": "Cidade 2",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e003",
+    "nome": "Estadio 3",
+    "cidade": "Cidade 3",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e004",
+    "nome": "Estadio 4",
+    "cidade": "Cidade 4",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e005",
+    "nome": "Estadio 5",
+    "cidade": "Cidade 5",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e006",
+    "nome": "Estadio 6",
+    "cidade": "Cidade 6",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e007",
+    "nome": "Estadio 7",
+    "cidade": "Cidade 7",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e008",
+    "nome": "Estadio 8",
+    "cidade": "Cidade 8",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e009",
+    "nome": "Estadio 9",
+    "cidade": "Cidade 9",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e010",
+    "nome": "Estadio 10",
+    "cidade": "Cidade 10",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e011",
+    "nome": "Estadio 11",
+    "cidade": "Cidade 11",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e012",
+    "nome": "Estadio 12",
+    "cidade": "Cidade 12",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e013",
+    "nome": "Estadio 13",
+    "cidade": "Cidade 13",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e014",
+    "nome": "Estadio 14",
+    "cidade": "Cidade 14",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e015",
+    "nome": "Estadio 15",
+    "cidade": "Cidade 15",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e016",
+    "nome": "Estadio 16",
+    "cidade": "Cidade 16",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e017",
+    "nome": "Estadio 17",
+    "cidade": "Cidade 17",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e018",
+    "nome": "Estadio 18",
+    "cidade": "Cidade 18",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  },
+  {
+    "id": "e019",
+    "nome": "Estadio 19",
+    "cidade": "Cidade 19",
+    "capacidade": 30000,
+    "dimensoes": {
+      "comprimentoLogico": 105,
+      "larguraLogica": 68
+    }
+  }
+]

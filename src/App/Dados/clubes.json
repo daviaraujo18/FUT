@@ -1,0 +1,222 @@
+[
+  {
+    "id": "c000",
+    "nome": "Clube 0",
+    "pais": "Brasil",
+    "sigla": "C00",
+    "cores": "Azul",
+    "estadioId": "e000",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c001",
+    "nome": "Clube 1",
+    "pais": "Brasil",
+    "sigla": "C01",
+    "cores": "Azul",
+    "estadioId": "e001",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c002",
+    "nome": "Clube 2",
+    "pais": "Brasil",
+    "sigla": "C02",
+    "cores": "Azul",
+    "estadioId": "e002",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c003",
+    "nome": "Clube 3",
+    "pais": "Brasil",
+    "sigla": "C03",
+    "cores": "Azul",
+    "estadioId": "e003",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c004",
+    "nome": "Clube 4",
+    "pais": "Brasil",
+    "sigla": "C04",
+    "cores": "Azul",
+    "estadioId": "e004",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c005",
+    "nome": "Clube 5",
+    "pais": "Brasil",
+    "sigla": "C05",
+    "cores": "Azul",
+    "estadioId": "e005",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c006",
+    "nome": "Clube 6",
+    "pais": "Brasil",
+    "sigla": "C06",
+    "cores": "Azul",
+    "estadioId": "e006",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c007",
+    "nome": "Clube 7",
+    "pais": "Brasil",
+    "sigla": "C07",
+    "cores": "Azul",
+    "estadioId": "e007",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c008",
+    "nome": "Clube 8",
+    "pais": "Brasil",
+    "sigla": "C08",
+    "cores": "Azul",
+    "estadioId": "e008",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c009",
+    "nome": "Clube 9",
+    "pais": "Brasil",
+    "sigla": "C09",
+    "cores": "Azul",
+    "estadioId": "e009",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c010",
+    "nome": "Clube 10",
+    "pais": "Brasil",
+    "sigla": "C10",
+    "cores": "Azul",
+    "estadioId": "e010",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c011",
+    "nome": "Clube 11",
+    "pais": "Brasil",
+    "sigla": "C11",
+    "cores": "Azul",
+    "estadioId": "e011",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c012",
+    "nome": "Clube 12",
+    "pais": "Brasil",
+    "sigla": "C12",
+    "cores": "Azul",
+    "estadioId": "e012",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c013",
+    "nome": "Clube 13",
+    "pais": "Brasil",
+    "sigla": "C13",
+    "cores": "Azul",
+    "estadioId": "e013",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c014",
+    "nome": "Clube 14",
+    "pais": "Brasil",
+    "sigla": "C14",
+    "cores": "Azul",
+    "estadioId": "e014",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c015",
+    "nome": "Clube 15",
+    "pais": "Brasil",
+    "sigla": "C15",
+    "cores": "Azul",
+    "estadioId": "e015",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c016",
+    "nome": "Clube 16",
+    "pais": "Brasil",
+    "sigla": "C16",
+    "cores": "Azul",
+    "estadioId": "e016",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c017",
+    "nome": "Clube 17",
+    "pais": "Brasil",
+    "sigla": "C17",
+    "cores": "Azul",
+    "estadioId": "e017",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c018",
+    "nome": "Clube 18",
+    "pais": "Brasil",
+    "sigla": "C18",
+    "cores": "Azul",
+    "estadioId": "e018",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  },
+  {
+    "id": "c019",
+    "nome": "Clube 19",
+    "pais": "Brasil",
+    "sigla": "C19",
+    "cores": "Azul",
+    "estadioId": "e019",
+    "competicoes": [
+      "Brasileirao"
+    ]
+  }
+]

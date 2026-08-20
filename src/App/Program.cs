@@ -49,7 +49,54 @@ public static class Program
 {
     private static readonly Formacao FormacaoPadrao = Formacao.Criar("4-4-2").Value;
 
+    /// <summary>
+    /// Ponto de entrada real. Tudo que envolve I/O de usuário/domínio
+    /// (Draft, Team Setup, carregar/retomar save) roda em <see cref="Executar"/>
+    /// e pode lançar exceções esperáveis de fluxo alternativo em uso normal
+    /// (RF-23/RF-24/RF-25) — <see cref="Main"/> as captura aqui e converte em
+    /// uma mensagem amigável + código de saída não-zero, em vez de propagar a
+    /// stack trace .NET crua para o usuário final (correção pós-Bug-Finder,
+    /// Bug 1 do <c>bug_report_iteration_10_bug_finder_v2.md</c>). Só os tipos
+    /// de exceção já documentados/esperados pelo domínio são capturados aqui
+    /// (mesmo espírito das telas de <c>Presentation.Text</c>, que lançam
+    /// <see cref="InvalidOperationException"/> para EOF/Draft sem
+    /// candidatos): qualquer outra exceção (bug de programação genuíno)
+    /// continua propagando crua — não capturamos <c>Exception</c> genérica.
+    /// </summary>
+    /// <remarks>
+    /// <b>Correção pós-Bug-Finder (Bug 1, <c>bug_report_iteration_10_bug_finder_v3.md</c>):</b>
+    /// um save com JSON sintaticamente inválido (não apenas schema/shape
+    /// errado) fazia <c>SeasonLoadService.GarantirSchemaVersionCompativel</c>
+    /// lançar <see cref="System.Text.Json.JsonException"/> — tipo fora desta
+    /// whitelist — resultando em stack trace crua/SIGABRT. Optou-se por
+    /// converter essa exceção na origem (<c>SeasonLoadService</c>), como
+    /// <see cref="InvalidOperationException"/> (mesma convenção já usada por
+    /// todo o resto daquele método para erros de save inválido), em vez de
+    /// adicionar mais um tipo a esta whitelist. <b>Débito consciente
+    /// registrado:</b> esta whitelist fechada por tipo continua
+    /// estruturalmente frágil — qualquer nova chamada de I/O/parsing
+    /// introduzida em uma camada interna do domínio (fora de
+    /// <c>SeasonLoadService</c>) que não converta sua exceção na origem
+    /// pode reintroduzir o mesmo sintoma (stack trace crua) com um tipo
+    /// ainda não listado aqui. O Bug Finder sugeriu, como solução estrutural,
+    /// uma exceção de domínio dedicada nas bordas do sistema — avaliação
+    /// arquitetural sinalizada ao CTO, fora do escopo desta correção pontual.
+    /// </remarks>
     public static void Main(string[] args)
+    {
+        try
+        {
+            Executar(args);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException or ArgumentException)
+        {
+            Console.Error.WriteLine($"Erro: {ex.Message}");
+            Console.Error.WriteLine("Encerrando.");
+            Environment.ExitCode = 1;
+        }
+    }
+
+    private static void Executar(string[] args)
     {
         Console.WriteLine("Fut Simulator — temporada iniciada.");
 
@@ -174,12 +221,53 @@ public static class Program
             configLibertadores, clubesLibertadores);
     }
 
+    /// <summary>
+    /// Flags que recebem um valor no token seguinte — usado tanto aqui
+    /// quanto por <see cref="ObterArgumentosPosicionais"/> para não
+    /// confundir o VALOR de uma flag com um argumento posicional real.
+    /// </summary>
+    private static readonly string[] FlagsComValor = { "--continuar", "--save" };
+
+    /// <summary>
+    /// Correção pós-Bug-Finder (Bug 2, <c>bug_report_iteration_10_bug_finder_v2.md</c>):
+    /// antes desta correção, o primeiro token sem prefixo "--" era assumido
+    /// como diretório de dados — o que confundia o VALOR de
+    /// <c>--continuar &lt;caminho&gt;</c>/<c>--save &lt;caminho&gt;</c> com o
+    /// diretório de dados quando a flag aparecia antes do posicional
+    /// (ex.: <c>--continuar save.json dadosDir</c>). Agora os tokens que são
+    /// valor de uma flag conhecida são explicitamente excluídos antes de
+    /// escolher o primeiro posicional restante — o parser fica robusto à
+    /// ordem dos argumentos, não apenas à ordem "segura" já coberta pelo
+    /// smoke test existente.
+    /// </summary>
     private static string ObterDadosDir(string[] args)
     {
-        // Único argumento posicional (sem prefixo "--") é o diretório de
-        // dados — mesmo comportamento já suportado antes da Tarefa 10.2.
-        var posicional = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        var posicional = ObterArgumentosPosicionais(args).FirstOrDefault();
         return posicional ?? Path.Combine(AppContext.BaseDirectory, "Dados");
+    }
+
+    /// <summary>
+    /// Todos os tokens de <paramref name="args"/> que não são nem uma flag
+    /// conhecida (<c>--novo-jogo</c>, <c>--continuar</c>, <c>--save</c>) nem
+    /// o VALOR de uma flag de <see cref="FlagsComValor"/> — ou seja, os
+    /// argumentos posicionais "de verdade", robustos à posição relativa das
+    /// flags na linha de comando.
+    /// </summary>
+    private static IEnumerable<string> ObterArgumentosPosicionais(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (FlagsComValor.Contains(args[i], StringComparer.Ordinal))
+            {
+                i++; // pula o valor da flag — nunca é um posicional.
+                continue;
+            }
+
+            if (!args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                yield return args[i];
+            }
+        }
     }
 
     /// <summary>

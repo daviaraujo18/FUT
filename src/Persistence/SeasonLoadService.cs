@@ -95,9 +95,13 @@ public static class SeasonLoadService
     /// <exception cref="InvalidOperationException">
     /// Lançada com mensagem explícita quando a <c>schemaVersion</c> do
     /// arquivo é incompatível com <see cref="SchemaVersion.Atual"/> (RF-24),
-    /// ou quando algum dado do snapshot viola uma invariante de negócio ainda
-    /// válida (ex.: nome de formação desconhecido, escalação inválida) —
-    /// nunca uma exceção genérica de desserialização.
+    /// quando algum dado do snapshot viola uma invariante de negócio ainda
+    /// válida (ex.: nome de formação desconhecido, escalação inválida), ou
+    /// quando o conteúdo do arquivo não é sequer um JSON sintaticamente
+    /// válido (save corrompido/truncado — <see cref="JsonException"/>
+    /// original preservada em <see cref="Exception.InnerException"/>,
+    /// correção pós-Bug-Finder do <c>bug_report_iteration_10_bug_finder_v3.md</c>)
+    /// — nunca uma exceção genérica de desserialização propagada crua.
     /// </exception>
     public static SeasonLoadResult Carregar(string caminho)
     {
@@ -187,9 +191,32 @@ public static class SeasonLoadService
     /// se a versão for incompatível, o erro é claro e específico, não uma
     /// falha obscura de desserialização de um schema desconhecido.
     /// </summary>
+    /// <remarks>
+    /// Correção pós-Bug-Finder (Bug 1, <c>bug_report_iteration_10_bug_finder_v3.md</c>):
+    /// <see cref="JsonDocument.Parse(string, JsonDocumentOptions)"/> lança
+    /// <see cref="JsonException"/> quando o conteúdo do arquivo não é JSON
+    /// sintaticamente válido (arquivo corrompido/truncado/editado à mão) —
+    /// tipo que <see cref="Program"/> não capturava, resultando em stack
+    /// trace crua + <c>SIGABRT</c> no processo real. Convertemos aqui para
+    /// <see cref="InvalidOperationException"/> (já tratada como erro de
+    /// domínio esperável por todo o restante deste método e já capturada
+    /// pelo <c>try/catch</c> de <c>Program.Main</c>), preservando a exceção
+    /// original em <see cref="Exception.InnerException"/>.
+    /// </remarks>
     private static void GarantirSchemaVersionCompativel(string json, string caminho)
     {
-        using var documento = JsonDocument.Parse(json);
+        JsonDocument documento;
+        try
+        {
+            documento = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException(
+                $"Save '{caminho}' inválido: conteúdo não é um JSON sintaticamente válido ({ex.Message}).", ex);
+        }
+
+        using var _ = documento;
 
         if (!documento.RootElement.TryGetProperty(nameof(SeasonSnapshot.SchemaVersion), out var schemaVersionElement)
             && !documento.RootElement.TryGetProperty("schemaVersion", out schemaVersionElement))

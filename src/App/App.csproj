@@ -21,4 +21,23 @@
     <ProjectReference Include="..\AppCore\AppCore.csproj" />
     <ProjectReference Include="..\Presentation.Text\Presentation.Text.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!--
+      Bug 3 (bug_report_iteration_10_bug_finder_v2.md): dataset minimo de
+      producao versionado. Sem ele, rodar o processo real no modo novo jogo
+      (sem argumentos extras de diretorio de dados) nunca encontrava
+      "Dados/clubes.json" em AppContext.BaseDirectory (o default de
+      Program.ObterDadosDir) e o processo encerrava antes de qualquer tela.
+      Mesmo dataset sintetico (20 clubes, 1500 jogadores, 10 por posicao) ja
+      usado por tests/App/ProgramSmokeTests.cs como fixture, dimensionado o
+      suficiente para o Draft nunca esgotar uma posicao e para
+      competition_configs.json somar exatamente o total de clubes. Copiado
+      para o diretorio de saida (nao apenas referenciado do source) para que
+      o binario publicado encontre "Dados" ao lado do executavel, como
+      Program.ObterDadosDir espera por padrao.
+    -->
+    <Content Include="Dados\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>
