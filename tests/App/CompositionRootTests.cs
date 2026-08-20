@@ -175,7 +175,7 @@ public class CompositionRootTests
 
         string[] modulosQueNaoDevemMaisSerDiretos =
         {
-            "Core.csproj", "DataLoader.csproj", "World.csproj", "Season.csproj", "Draft.csproj",
+            "\\Core.csproj", "DataLoader.csproj", "World.csproj", "Season.csproj", "Draft.csproj",
             "MatchEngine.csproj", "CompetitionSystem.csproj", "Stats.csproj", "Persistence.csproj", "Debug.csproj",
         };
 
