@@ -50,3 +50,6 @@ bld/
 
 # Benchmark
 BenchmarkDotNet.Artifacts/
+
+# Dados de teste manual local (dataset reduzido, não é parte do produto)
+JogarLocal/
