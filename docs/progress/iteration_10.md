@@ -203,6 +203,8 @@ Este sequenciamento é o caminho crítico da sprint (ver seção "Caminho Críti
 - **Arquivos envolvidos:** `Presentation.Text/ConsoleUserInput.cs` (novo — implementação real de `IUserInputStub`), `Presentation.Text/SelecaoDeClubeConsole.cs` (novo), `Tests/Presentation.Text/SelecaoDeClubeConsoleTests.cs` (novo)
 - **Status:** ✅ Concluída
 
+  **⚠️ Nota pós-entrega (2026-08-20, avaliação de impacto CTO — não é débito de execução, ver L16):** durante brainstorm da feature v2 (`docs/inception/prd_multiplayer.md`), o dev confirmou decisão de produto que **substitui** o modelo desta tarefa: em vez de escolher um `ClubeParticipante` já existente do pool carregado, o usuário passa a **criar um clube fictício do zero** (nome/identidade, sem elenco) e draftá-lo — mesmo modelo que o multiplayer v2 usará. Isso torna `SelecaoDeClubeConsole.cs` (e sua suíte de 7 testes) **planejado para substituição futura**, não para manutenção contínua no formato atual. Avaliação de escopo/timing completa registrada em `docs/inception/prd_multiplayer.md` (seção "Avaliação de Impacto — CTO, 2026-08-20") e agendada como primeira tarefa da sprint técnica de abertura da v2 (não antes — ver justificativa lá). Nenhuma ação necessária sobre esta tarefa agora; registrado aqui apenas para rastreabilidade, exatamente como a Lição L16 exige (nunca deixar isso implícito).
+
   **Linha do Tempo:**
 
   | Horário | O que foi feito | Resultado |

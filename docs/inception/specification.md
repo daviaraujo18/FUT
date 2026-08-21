@@ -103,6 +103,7 @@ Documento de requisitos oficiais. Fonte de verdade para RF (Requisitos Funcionai
 ### 2.6 Dados
 
 - **RN-23** Dados de clubes, jogadores, estádios e configurações são carregados exclusivamente de arquivos externos. A arquitetura não depende de dados embutidos no código. O sistema não gera jogadores fictícios silenciosamente para preencher lacunas.
+  - **Nota (2026-08-20, avaliação CTO — ver `prd_multiplayer.md`):** um clube fictício criado explicitamente pelo usuário (nome/identidade, sem elenco) via input direto — modelo confirmado para single-player (substituindo `SelecaoDeClubeConsole`, Sprint 10) e multiplayer v2 — **não viola RN-23**. A regra veda o sistema preencher lacunas de dados silenciosamente (ex.: gerar jogadores fictícios sem o usuário pedir); não veda o usuário criar explicitamente uma entidade nova via interação direta. Jogadores continuam vindo exclusivamente do pool carregado (Draft); apenas a "casca" do clube (nome/identidade) passa a poder ser autoral do usuário.
 
 ### 2.7 Papel do usuário
 

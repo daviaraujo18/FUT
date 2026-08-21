@@ -43,7 +43,7 @@ Visão de produto e especificação técnica do Fut Simulator (MVP, papel do usu
 
 **Escopo**: salas online (código de sala), até ~6 jogadores humanos criando clube fictício do zero e draftando do pool global (RN-14–19 preservado). Ready-check coletivo entre rodadas (sem timeout — sala trava se alguém não confirmar, risco aceito). Confrontos CPU×CPU/Player×CPU/Player×Player (RN-06 preservada). Modo espectador; sala sobrevive à saída do host. Fora de escopo: chat, replay, link de convite, hot-seat local.
 
-**Atenção — afeta código já entregue (Sprint 10)**: exigiria migrar também o single-player atual (`SelecaoDeClubeConsole`) para "clube fictício + Draft". Decisão confirmada, mas **fora do escopo do PRD** — avaliação de impacto é tarefa separada (CTO/sprint-planner), não agendada.
+**Atenção — afeta código já entregue (Sprint 10)**: exigiria migrar também o single-player atual (`SelecaoDeClubeConsole`) para "clube fictício + Draft". Decisão confirmada. **Avaliação de impacto concluída pelo CTO (2026-08-20)**: escopo localizado (não toca domínio, só `Presentation.Text`), RN-23 sem conflito (nota adicionada em `specification.md`); **recomendação: adiar para a primeira tarefa técnica da sprint de abertura da v2** (evita retrabalho — multiplayer precisa do mesmo modelo). Não agendada agora; Sprint 11 sem alteração. Detalhe completo em `prd_multiplayer.md`, seção "Avaliação de Impacto — CTO, 2026-08-20".
 
 **Dependências não resolvidas**: infra de rede online, ready-check (inexistente hoje), extensão de `IMatchCommand` para múltiplas fontes humanas.
 
